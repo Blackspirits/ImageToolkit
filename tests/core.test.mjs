@@ -132,6 +132,34 @@ test('buildFilename uses the real format and options', () => {
   assert.equal(core.sanitizeInstructions({ sourceName: 'x'.repeat(300) }).sourceName.length, 120);
 });
 
+test('file names come from the server, the URL query or the alt text when the path says nothing', () => {
+  // Content-Disposition, RFC 6266: filename* (UTF-8) wins over filename.
+  assert.equal(core.parseContentDisposition('attachment; filename="IMG 2034.jpg"'), 'IMG 2034.jpg');
+  assert.equal(core.parseContentDisposition("inline; filename*=UTF-8''caf%C3%A9.png; filename=\"cafe.png\""), 'café.png');
+  assert.equal(core.parseContentDisposition('attachment; filename=plain.gif'), 'plain.gif');
+  assert.equal(core.parseContentDisposition('inline'), '');
+  // Image services carry the real name in the query.
+  assert.equal(core.nameFromUrl('https://a.test/_next/image?url=%2Fphotos%2Fsunset-beach.jpg&w=1080&q=75'), 'sunset-beach');
+  assert.equal(core.nameFromUrl('https://a.test/render?file=cat.png'), 'cat');
+  assert.equal(core.nameFromUrl('https://a.test/photos/Sunset%20Beach.JPG'), 'Sunset Beach');
+  for (const name of ['image', '8f14e45fceea167a5a36dedd4bea2543', '123456', '1080x720', 'x', '550e8400-e29b-41d4-a716-446655440000']) {
+    assert.ok(core.isOpaqueName(name), name);
+  }
+  assert.ok(!core.isOpaqueName('kitten'));
+  const hashed = 'https://a.test/img/8f14e45fceea167a5a36dedd4bea2543.jpg';
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', serverName: 'IMG_2034.JPG', altText: 'Praia' }), 'IMG_2034.jpg');
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', altText: 'Pôr do sol na praia' }), 'Pôr do sol na praia.jpg');
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', altText: '12' }), '8f14e45fceea167a5a36dedd4bea2543.jpg');
+  // A real name in the path wins over the alt text; a generic server name changes nothing.
+  assert.equal(core.buildFilename('https://a.test/photos/kitten.jpg', { format: 'png', altText: 'Cute', serverName: 'image.jpg' }), 'kitten.png');
+  assert.equal(core.buildFilename('data:image/png;base64,AAAA', { format: 'png', sourceName: 'scan.png', altText: 'Other' }), 'scan.png');
+  assert.equal(core.buildFilename('https://a.test/x/../?', { format: 'png' }), 'image.png');
+  // Fallback for systems that refuse non-ASCII names.
+  assert.equal(core.asciiFilename('fotos/Pôr do sol – Março.png'), 'fotos/Por do sol _ Marco.png');
+  assert.equal(core.asciiFilename('日本/写真.jpg'), 'image/image.jpg');
+  assert.equal(core.asciiFilename('plain.png'), 'plain.png');
+});
+
 test('calculateDimensions covers crop, fit and resize', () => {
   assert.deepEqual(core.calculateDimensions(400, 200, {}), { outWidth: 400, outHeight: 200, sx: 0, sy: 0, sw: 400, sh: 200 });
   assert.deepEqual(core.calculateDimensions(400, 200, { resizeWidth: 100 }), { outWidth: 100, outHeight: 50, sx: 0, sy: 0, sw: 400, sh: 200 });

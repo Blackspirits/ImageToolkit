@@ -187,6 +187,22 @@ before(async () => {
       pump();
       return;
     }
+    // Names only the server knows: Content-Disposition, and a redirect to the real file.
+    if (name === 'dl/8f14e45fceea167a5a36dedd4bea2543') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'content-disposition': "inline; filename*=UTF-8''p%C3%B4r-do-sol.png; filename=\"por-do-sol.png\"" });
+      res.end(FIXTURES['photo.png']);
+      return;
+    }
+    if (name === 'download') {
+      res.writeHead(302, { location: '/photos/harbour-at-night.png', 'cache-control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (name === 'photos/harbour-at-night.png' || name === 'image') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+      res.end(FIXTURES['photo.png']);
+      return;
+    }
     // Hotlink-protected 1 MiB images: <img> loads are refused, extension fetches are served.
     if (name.startsWith('hot/')) {
       if (req.headers['sec-fetch-dest'] === 'image') { res.writeHead(403); res.end(); return; }
@@ -1197,6 +1213,21 @@ test('editor presets: groups can be hidden and your own sizes added, used and re
     !settings.customPresets?.length && settings.presetGroups?.social === true && settings.presetGroups?.tmdb === true ? settings : null)));
   assert.ok(restored);
   assert.equal(await ui.isVisible('#custom-presets-empty'), true);
+});
+
+test('files are named after the name the server gives, the URL query or the alt text when the URL has only a hash', async () => {
+  const save = (imageUrl, extra = {}) => send({ action: 'processAndSave', imageUrl, instructions: { format: 'png', saveAs: false, silent: true, filenamePattern: 'original', subfolder: '', ...extra } });
+  const disposition = await save(base + 'dl/8f14e45fceea167a5a36dedd4bea2543', { altText: 'Praia' });
+  // Saved as named; without accents only where the system refuses them (no UTF-8 locale).
+  assert.match(disposition.filename, /^p[oô]r-do-sol\.png$/, JSON.stringify(disposition));
+  assert.equal(await sw.evaluate(() => ITK.buildFilename('https://a.test/dl/8f14e45fceea167a5a36dedd4bea2543', { format: 'png', serverName: 'pôr-do-sol.png' })), 'pôr-do-sol.png');
+  assert.equal((await save(base + 'download?id=5', { format: 'jpeg' })).filename, 'harbour-at-night.jpg');
+  assert.equal((await save(base + 'image?url=%2Fphotos%2Fsunset-beach.png&w=640')).filename, 'sunset-beach.png');
+  assert.equal((await save(base + 'wide.png?v=1', { altText: 'Ignored' })).filename, 'wide.png');
+  // The panel passes the alt text; the 'icon'/'meta' source markers are never names.
+  await freshPanel();
+  assert.equal(await ui.evaluate(() => buildInstructions('png', { src: 'x', alt: 'Pôr do sol' }).altText), 'Pôr do sol');
+  assert.equal(await ui.evaluate(() => buildInstructions('png', { src: 'x', alt: 'icon' }).altText), undefined);
 });
 
 test('filename template: chips insert variables, preview matches, downloads and ZIP use it', async () => {

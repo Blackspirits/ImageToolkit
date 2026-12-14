@@ -1035,6 +1035,8 @@ function buildInstructions(format, img = null, index = 0) {
     knownHeight: img?.height || 0,
     index,
   });
+  // A name for files whose URL has none (a hash, /image?id=5). 'icon'/'meta' only mark the source.
+  if (img?.alt && !['icon', 'meta'].includes(img.alt)) ins.altText = img.alt;
   return ins;
 }
 
@@ -1236,6 +1238,7 @@ function zipEntryName(img, ins, result, index, used) {
     filenamePrefix: s.filenamePrefix,
     filenameTemplate: s.filenameTemplate,
     subfolder: '',
+    serverName: result.serverName,
     format: result.format,
     knownWidth: result.width || img.width,
     knownHeight: result.height || img.height,

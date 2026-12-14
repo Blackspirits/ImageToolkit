@@ -593,6 +593,7 @@ async function fetchImageBlob(imageUrl, { signal, maxBytes = MAX_FETCH_BYTES, co
 
     const blob = await readBodyCapped(response, maxBytes, alive);
     if (!blob.size) throw new Error('Empty response');
+    blob.serverName = serverFileName(response, imageUrl);
     return blob;
   } catch (err) {
     const failure = timedOut ? new Error('Download timed out') : err;
@@ -603,6 +604,18 @@ async function fetchImageBlob(imageUrl, { signal, maxBytes = MAX_FETCH_BYTES, co
     clearTimeout(idle);
     signal?.removeEventListener('abort', stop);
   }
+}
+
+// The name the server gives the file: Content-Disposition, or the URL a redirect ended on when
+// it names the picture better than the one asked for (/download?id=5 → /photos/cat.jpg).
+function serverFileName(response, imageUrl) {
+  const announced = ITK.parseContentDisposition(response.headers.get('content-disposition'));
+  if (announced) return announced.slice(0, 200);
+  if (response.url && response.url !== imageUrl && !ITK.isOpaqueName(ITK.nameFromUrl(response.url))
+    && ITK.isOpaqueName(ITK.nameFromUrl(imageUrl))) {
+    return ITK.nameFromUrl(response.url).slice(0, 200);
+  }
+  return '';
 }
 
 // Reads the body chunk by chunk and stops as soon as it passes the cap, so a server
@@ -658,7 +671,7 @@ async function fetchOriginal(imageUrl) {
   const blob = await fetchImageBlob(imageUrl);
   const format = await blobImageType(blob, imageUrl);
   if (!format) throw new Error('Unsupported image type');
-  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format };
+  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format, serverName: blob.serverName || '' };
 }
 
 // ---------- Processing ----------
@@ -673,7 +686,13 @@ async function keptOriginal(blob, imageUrl, instructions) {
   const converted = !Array.isArray(instructions.convertFrom)
     || instructions.convertFrom.includes(ITK.KNOWN_TYPES.includes(type) ? type : 'other');
   if (type !== target && converted) return null;
-  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format: type, kept: true };
+  const dataUrl = await blobToDataUrl(blob);
+  // Its size, as an encoded copy reports it, for names built from {width} and {height}.
+  const size = await offscreenRequest({ action: 'image-size', dataUrl }, 15000).catch(() => null);
+  return {
+    dataUrl, originalSize: blob.size, newSize: blob.size, format: type, kept: true, serverName: blob.serverName || '',
+    ...(size?.width ? { width: size.width, height: size.height } : {}),
+  };
 }
 
 async function processImage(imageUrl, instructions) {
@@ -682,7 +701,7 @@ async function processImage(imageUrl, instructions) {
   if (kept) return kept;
   const dataUrl = await blobToDataUrl(blob);
   const result = await offscreenRequest({ action: 'offscreen-process', imageDataUrl: dataUrl, instructions });
-  return { ...result, originalSize: blob.size };
+  return { ...result, originalSize: blob.size, serverName: blob.serverName || '' };
 }
 
 // Format Advisor: one download and one decode, then every format is encoded from
@@ -726,21 +745,22 @@ async function processAndSave(imageUrl, rawInstructions, settings) {
     // Name the file after the format actually produced (e.g. AVIF falls back to WebP).
     const filename = ITK.buildFilename(imageUrl, {
       ...instructions,
+      serverName: result.serverName,
       format: result.format,
       knownWidth: result.width || instructions.knownWidth,
       knownHeight: result.height || instructions.knownHeight,
     });
 
     // Batch downloads pass saveAs: false so they never open one dialog per image.
-    const downloadId = await triggerDownload(result.dataUrl, filename, instructions.saveAs ?? settings.saveAs);
-    if (downloadId == null) return { cancelled: true, filename };
+    const saved = await downloadFile(result.dataUrl, filename, instructions.saveAs ?? settings.saveAs);
+    if (saved.downloadId == null) return { cancelled: true, filename: saved.filename };
 
     if (settings.showNotification && !instructions.silent) {
       showSaveNotification(result.originalSize, result.newSize, result.format);
     }
 
     const { dataUrl, ...meta } = result;
-    return { success: true, filename, ...meta };
+    return { success: true, ...meta, filename: saved.filename };
   } catch (err) {
     if (!instructions.silent) notify(`${t('errorSaveFailed')}: ${err.message}`, { error: true });
     return { error: err.message };
@@ -832,7 +852,7 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 
 // Resolves with the download id once Chrome has accepted the download, or with null
 // when the user closed the Save As dialog. Anything else is an error.
-function triggerDownload(url, filename, saveAs = true) {
+function startDownload(url, filename, saveAs) {
   return new Promise((resolve, reject) => {
     chrome.downloads.download({ url, filename, saveAs, conflictAction: 'uniquify' }, (downloadId) => {
       const error = chrome.runtime.lastError;
@@ -845,6 +865,24 @@ function triggerDownload(url, filename, saveAs = true) {
       }
     });
   });
+}
+
+// Chrome refuses names the system cannot write (accented letters on a Linux desktop without a
+// UTF-8 locale): the same name without accents, then a plain one, rather than no file at all.
+// Resolves { downloadId, filename } with the name really used; downloadId is null if cancelled.
+async function downloadFile(url, filename, saveAs = true) {
+  const names = [...new Set([filename, ITK.asciiFilename(filename)])];
+  for (let i = 0; ; i++) {
+    try {
+      return { downloadId: await startDownload(url, names[i], saveAs), filename: names[i] };
+    } catch (err) {
+      if (!/invalid filename/i.test(err.message) || i === names.length - 1) throw err;
+    }
+  }
+}
+
+async function triggerDownload(url, filename, saveAs = true) {
+  return (await downloadFile(url, filename, saveAs)).downloadId;
 }
 
 // ---------- Capture ----------
