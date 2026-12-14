@@ -1014,7 +1014,8 @@ async function captureVisible(tabId, delaySeconds = 0) {
 //   ends it, so it can never hang. The page also restores itself if this worker dies midway.
 const FULLPAGE_MAX_HEIGHT = 16384;   // device pixels per part: taller pages are split, at full resolution
 const FULLPAGE_MAX_PARTS = 12;       // beyond that, the capture is cut (with a notice)
-const FULLPAGE_DEADLINE_MS = 120000;
+const FULLPAGE_DEADLINE_MS = 240000; // long pages now go to the end, in parts
+const FULLPAGE_OVERLAP = 16;         // CSS px each screen shares with the previous one
 const FULLPAGE_STEP_MS = 15000;
 let fullPageBusy = false;
 let fullPageCancelled = false;
@@ -1082,7 +1083,8 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     if (!first) return { cancelled: true };
     const size = await offscreenRequest({ action: 'image-size', dataUrl: first.dataUrl }, 15000);
     const px = size.width / page.innerWidth;                         // device pixels per CSS pixel
-    const viewHeight = Math.max(1, Math.min(page.height, Math.floor(size.height / px) - page.top));
+    // Not rounded: a screen a fraction of a pixel short never reaches the end of the page.
+    const viewHeight = Math.max(1, Math.min(page.height, size.height / px - page.top));
     // The rows wanted, in document CSS pixels: the whole page (from wherever it would scroll to),
     // or the area. Columns: the page's visible width, or the area's.
     const top = region ? startY : first.at.y;
@@ -1100,7 +1102,11 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     const cut = Math.round(fullHeight * scale) > maxHeight;
     session = (await offscreenRequest({ action: 'fullpage-begin', width, height, partHeight }, 15000)).session;
 
-    const maxSlices = Math.ceil((bottom - top) / viewHeight) + 2;
+    // Each screen overlaps the previous one a little and gives only the rows still missing: scroll
+    // positions round to device pixels (Windows at 125%, page zoom), and without the overlap a
+    // screen could start a few rows past where the last one ended.
+    const step = Math.max(1, viewHeight - FULLPAGE_OVERLAP);
+    const maxSlices = Math.ceil((bottom - top) / step) + 2;
     // The image only ever holds what was captured without a gap, from the first slice down:
     // chats and virtual lists (Discord, Slack…) that jump while scrolling end the capture at
     // the jump, and the result is trimmed to what was really taken.
@@ -1109,19 +1115,22 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     let finished = false;
     let coveredTo = top;
     let grewTo = page.scrollHeight;
-    // Where the slice drawn last ends in the image. With a fractional pixel scale (Windows at
-    // 125%, page zoom) scroll positions round to device pixels, and a slice can land a pixel or
-    // two below the previous one: it is joined to it, never leaving an empty line between them.
+    // How far down the image is drawn (device pixels). Each screen continues exactly there: the
+    // document row that pixel stands for is worked out from it, and the screen is cut at that
+    // row. So rounding (scroll positions snap to device pixels at 125%, with page zoom…) never
+    // adds up into a gap or a repeated strip.
     let drawnTo = 0;
     for (let i = 0; i < maxSlices; i++) {
-      // This screen shows document rows at.y … at.y + viewHeight; it gives those inside the area.
-      const from = Math.max(slice.at.y, top), to = Math.min(slice.at.y + viewHeight, bottom);
+      // This screen shows document rows at.y … at.y + viewHeight; it gives those still missing.
+      const covered = top + drawnTo / (px * scale);
+      const from = Math.max(slice.at.y, covered), to = Math.min(slice.at.y + viewHeight, bottom);
       if (to > from) {
-        let y = Math.round((from - top) * px * scale);
-        if (y > drawnTo && y - drawnTo <= 2) y = drawnTo;
+        // Right after what is drawn, or — if the page jumped ahead — where these rows belong.
+        const y = from - covered < 1 / px ? drawnTo : Math.round((from - top) * px * scale);
+        const cropY = Math.round((page.top + from - slice.at.y) * px);
         const crop = {
           x: Math.round((page.left + left) * px), width: fullWidth,
-          y: Math.round((page.top + from - slice.at.y) * px), height: Math.round((to - from) * px),
+          y: cropY, height: Math.max(1, Math.min(Math.round((to - from) * px), size.height - cropY)),
         };
         await offscreenRequest({ action: 'fullpage-draw', session, dataUrl: slice.dataUrl, crop, y, scale }, 15000);
         drawnTo = Math.max(drawnTo, y + Math.round(crop.height * scale));
@@ -1130,13 +1139,13 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
       grewTo = Math.max(grewTo, slice.at.scrollHeight || 0);
       const end = slice.at.y + viewHeight;
       // Done at the end of the page or area, or where a very tall capture is cut.
-      if (end >= bottom || (end - top) * px * scale >= height) { finished = true; break; }
+      if (end >= bottom - 0.5 || (end - top) * px * scale >= height) { finished = true; break; }
       if (Date.now() > deadline) break;
       chrome.action.setBadgeText({ tabId, text: `${Math.min(99, Math.round(((i + 1) / (maxSlices - 2)) * 100))}%` }).catch(() => {});
-      const next = await shoot(end, true);
+      const next = await shoot(slice.at.y + step, true);
       if (!next) return { cancelled: true };
       // A page that refuses to scroll further (scripts resetting it, snap points), or that jumped
-      // past the next screen, ends here.
+      // past the end of this screen (rows would be missing), ends here.
       if (next.at.y <= slice.at.y || next.at.y > end + 1) break;
       slice = next;
     }

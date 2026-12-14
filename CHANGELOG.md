@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - An annotated web image keeps its own file name after a reload of the editor (it became "imagetoolkit").
 - Full-page capture at a fractional display scale no longer ends with a transparent line or two at the bottom.
+- Full-page capture at a fractional display scale (125%, 175%, page zoom) no longer leaves a 3-pixel empty line every ten or so screens: each screen now continues exactly where the image ends (the rounding used to add up), and screens overlap slightly. A page whose last screen fell a fraction of a pixel short is no longer reported as possibly incomplete.
 - Capture viewer: saving and copying show their confirmation or error again (the page had no place for notices).
 - Annotations applied in the editor stay with the image: a reload keeps them (and no longer reopens the annotate layer), and Back to screenshot shows the annotated capture in the viewer, ready to save or copy.
 - A reload during a full-page capture reopens the page where the user was, not where the capture had scrolled to.

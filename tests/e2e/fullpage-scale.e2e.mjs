@@ -13,10 +13,11 @@ import { chromium } from 'playwright';
 
 const EXT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-// 200 bands of 20 CSS px, each its own colour: every row of the capture tells where it came from.
-const BANDS = 200;
+// 250 bands of 48 CSS px (12 000 px, some sixteen screens: rounding that adds up from screen to
+// screen shows), each its own colour: every row of the capture tells where it came from.
+const BANDS = 250;
 const colour = (b) => [(b * 37) % 256, (b * 91) % 256, (b * 53) % 256];
-const PAGE = `<!doctype html><html><head><style>body{margin:0}div{height:20px}</style></head><body>${
+const PAGE = `<!doctype html><html><head><style>body{margin:0}div{height:48px}</style></head><body>${
   Array.from({ length: BANDS }, (_, b) => `<div style="background:rgb(${colour(b).join(',')})"></div>`).join('')}</body></html>`;
 
 let server, base, ctx, sw;
@@ -59,20 +60,22 @@ async function captureBands(zoom) {
   await viewer.waitForSelector('#app[data-ready="true"]');
   // The band of every row down the middle of the capture (-1 for a blended edge row).
   const rows = await viewer.evaluate((colours) => {
-    const img = document.getElementById('shot');
-    const c = document.createElement('canvas');
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0);
-    const d = x.getImageData(Math.floor(c.width / 2), 0, 1, c.height).data;
+    // Every part, top to bottom (a page taller than one image comes in parts).
     const out = [];
-    for (let r = 0; r < c.height; r++) {
-      let best = -1, bestDist = 1e9;
-      colours.forEach((col, b) => {
-        const dist = Math.abs(col[0] - d[r * 4]) + Math.abs(col[1] - d[r * 4 + 1]) + Math.abs(col[2] - d[r * 4 + 2]);
-        if (dist < bestDist) { bestDist = dist; best = b; }
-      });
-      out.push(bestDist < 12 ? best : -1);
+    for (const img of document.querySelectorAll('#shots img')) {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(Math.floor(c.width / 2), 0, 1, c.height).data;
+      for (let r = 0; r < c.height; r++) {
+        let best = -1, bestDist = 1e9;
+        colours.forEach((col, b) => {
+          const dist = Math.abs(col[0] - d[r * 4]) + Math.abs(col[1] - d[r * 4 + 1]) + Math.abs(col[2] - d[r * 4 + 2]);
+          if (dist < bestDist) { bestDist = dist; best = b; }
+        });
+        out.push(bestDist < 12 ? best : -1);
+      }
     }
     return out;
   }, Array.from({ length: BANDS }, (_, b) => colour(b)));
