@@ -68,7 +68,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   const source = await handoff.get(key).catch(() => null);
   if (!source) { showStatus(t('errorNoImage'), true); return; }
-  editor.source = typeof source === 'string' ? source : '';
+  // After an annotation the stored image is the edited Blob: the page address it came from
+  // stays in the URL, so the file name is still the image's own after a reload.
+  editor.source = typeof source === 'string' ? source : (params.get('src') || '');
   loadImage(source);
 });
 
@@ -233,6 +235,11 @@ async function annotate() {
   // The marks belong to this tab's image from now on: a reload, and the capture viewer this
   // editor came from, show them too.
   editor.stored = handoff.update(editor.key, blob).catch(() => {});
+  if (/^https?:/i.test(editor.source) && editor.source.length <= 2000) {
+    const keep = new URLSearchParams(location.search);
+    keep.set('src', editor.source);
+    history.replaceState(history.state, '', `?${keep}`);
+  }
   const url = URL.createObjectURL(blob);
   const img = $('cropper-img');
   // A rotated image changes shape: size the stage for it before Cropper measures it.

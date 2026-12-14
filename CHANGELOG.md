@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **File name templates**: `{name}` `{site}` `{domain}` `{title}` `{index}` `{width}` `{height}` `{format}` `{date}` `{time}`, `/` for folders (never outside Downloads), clickable variables and a live preview. Used by single downloads, batches, ZIP entries (never colliding) and the editor.
 
 ### Fixed
+- An annotated web image keeps its own file name after a reload of the editor (it became "imagetoolkit").
+- Full-page capture at a fractional display scale no longer ends with a transparent line or two at the bottom.
 - Capture viewer: saving and copying show their confirmation or error again (the page had no place for notices).
 - Annotations applied in the editor stay with the image: a reload keeps them (and no longer reopens the annotate layer), and Back to screenshot shows the annotated capture in the viewer, ready to save or copy.
 - A reload during a full-page capture reopens the page where the user was, not where the capture had scrolled to.

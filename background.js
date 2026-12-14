@@ -1096,7 +1096,8 @@ async function captureFullPage(tabId) {
     }
     if (!finished) incomplete = true;
     const grew = grewTo > page.scrollHeight + 4;
-    const usedHeight = Math.max(1, Math.min(height, Math.round((coveredTo - origin) * px * scale)));
+    // Never taller than what was drawn: slices joined a pixel or two higher end the image sooner.
+    const usedHeight = Math.max(1, Math.min(height, drawnTo, Math.round((coveredTo - origin) * px * scale)));
 
     const { key } = await offscreenRequest({ action: 'fullpage-end', session, height: usedHeight }, 60000);
     session = null;

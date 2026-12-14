@@ -2392,3 +2392,33 @@ test('panel dialogs: one at a time, and the panel behind stays inert until the l
   await ui.evaluate(() => closeSupport());
   assert.equal(await ui.evaluate(() => document.querySelector('.views').inert), false);
 });
+
+test('editor: an annotated web image keeps its own file name after a reload', async () => {
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, saveAs: false, filenamePattern: 'original', subfolder: '' } }); });
+  const known = new Set(ctx.pages());
+  await sw.evaluate((url) => openEditor(url), base + 'wide.png');
+  const editor = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('resize.html')));
+  await editor.setViewportSize({ width: 1200, height: 800 });
+  await editor.waitForSelector('.cropper-container', { timeout: 10000 });
+  await editor.click('#btn-annotate');
+  await editor.waitForSelector('.annot-layer');
+  await editor.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await editor.click('.annot-tool[data-tool="box"]');
+  await editor.waitForSelector('.annot-tool[data-tool="box"].active');
+  const at = async (fx, fy) => { const b = await editor.locator('.annot-overlay').boundingBox(); return [b.x + b.width * fx, b.y + b.height * fy]; };
+  await editor.mouse.move(...await at(0.2, 0.2)); await editor.mouse.down();
+  await editor.mouse.move(...await at(0.8, 0.8), { steps: 4 }); await editor.mouse.up();
+  await editor.keyboard.press('Control+Enter');
+  await editor.waitForSelector('.annot-layer', { state: 'detached' });
+  await editor.reload();
+  await editor.waitForSelector('.cropper-container', { timeout: 10000 });
+  // The name the editor asks for (the test browser stores downloads under random names).
+  const name = await editor.evaluate(() => new Promise((resolve) => {
+    const real = ITK.ui.saveBlob;
+    ITK.ui.saveBlob = (blob, filename) => { ITK.ui.saveBlob = real; resolve(filename); return Promise.resolve({ cancelled: true }); };
+    document.getElementById('btn-save').click();
+  }));
+  assert.match(name.split('/').pop(), /^wide[._]/);
+  await editor.close();
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, saveAs: true } }); });
+});
