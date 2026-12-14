@@ -40,6 +40,7 @@ These requests only read data; they are never used to send data anywhere. **Reve
 - **Element capture** — only when you start it, a picker is injected that outlines the element under the pointer; clicking captures that element like an area (see below). The page does not receive the click.
 - **Load all images** — only when you click it, the page is scrolled to its end to load lazy images and then scrolled back; nothing is clicked or submitted.
 - **Screen capture** — only when you start a capture (button, toolbar menu, or keyboard shortcut), the visible part of the tab is captured and opened in the capture viewer, in a new tab. A full-page capture scrolls the page, captures it screen by screen and stitches the result locally, temporarily hiding fixed elements, then restores the page. A capture is never written to your files unless you save it; while its tab is open it is kept in the extension's local storage (see *Editor handoff*). To keep the page's links clickable in a PDF, the addresses and positions of the visible links are read at the same time and kept with the capture; they go only into the PDF you save.
+- **Recording the tab** — only when you start it (button, toolbar menu or shortcut), and for one minute at most, the tab is recorded: its video through Chrome's tab capture when you started from the toolbar icon or a shortcut (a recording indicator shows on the tab), otherwise screenshots while the tab is in front. There is no sound. Frames are encoded into a GIF locally as they come and are never sent anywhere; the GIF opens in the capture viewer and is written to your files only if you save it.
 - **Capture checks** — a capture belongs to the tab it started in: if another tab comes to the front or the page navigates, it stops, so a screenshot never mixes in another page.
 - **Annotations** made in the editor are drawn locally on your copy of the image. To hide information for sure, use **Redact** (opaque colour): pixelate and blur are visual effects and may leave large text recognisable.
 
@@ -48,6 +49,7 @@ These requests only read data; they are never used to send data anywhere. **Reve
 - **Settings** are stored with `chrome.storage.sync`, which Chrome may synchronize across your signed-in browsers. ImageToolkit can only read and write its own settings and has no access to your Google Account or other sync data.
 - **Editor handoff** — when an image or capture is opened in the capture viewer or the editor, it is kept in the extension's own IndexedDB so that tab can load it (and reload it, or go from the viewer to the editor). It is deleted as soon as that tab closes or leaves for another page. As a safety net, an editor entry older than 12 hours (any other entry: 30 minutes) is never shown again and is removed on the next cleanup pass (at startup or when another image is opened in the editor).
 - **Large downloads** — files too large to pass between the extension's pages in one message (big ZIPs or edited images) are kept briefly in the same IndexedDB store and removed as soon as the download has started.
+- **Recent captures** — each capture and recording that opens in the viewer is also kept, with a small preview, in the extension's own IndexedDB on this computer (not synced): the last 30, for 30 days at most. They are listed in the Tools tab, where each can be deleted, or all at once. Turning off **Keep recent captures** in Settings deletes them and keeps no more.
 - **Interface state** (grid layout, transparency background, whether filters are open, scan scope) is kept in the extension's local storage.
 - **Upgrades** — version 2.3.5 and earlier passed images to the editor through `chrome.storage.local`; any image left there is deleted when the extension updates or starts.
 
@@ -70,11 +72,12 @@ Apart from the image hosts described above, ImageToolkit contacts no other servi
 | `downloads` | Saves converted images and ZIP files to your computer |
 | `storage` | Saves your preferences |
 | `notifications` | Shows save/copy confirmations and errors for right-click actions (can be disabled) |
-| `offscreen` | Runs the Canvas API for image conversion in the background |
+| `offscreen` | Runs the Canvas API for image conversion, and encodes recordings, in the background |
 | `clipboardWrite` | Copies images or image URLs to your clipboard when you ask |
 | `declarativeNetRequestWithHostAccess` | One rule that removes cookies from the images the extension's own pages load by themselves (thumbnails, previews); it never touches web pages' own requests |
 | `scripting` | Injects the image scanner and the capture overlay, on demand only |
 | `sidePanel` | Shows the extension UI as a docked side panel |
+| `tabCapture` | Records the tab as a GIF, only when you start a recording |
 | `<all_urls>` | Scans pages and fetches images from any website for conversion, copying, and downloading; captures the visible tab |
 
 ## Third-Party Libraries

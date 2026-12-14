@@ -1,32 +1,32 @@
-# Translation Audit — 2.7.0
+# Translation Audit — 2.8.0
 
-Total keys: 264  
-Audit date: 2026-10-24
+Total keys: 301  
+Audit date: 2026-12-14
 
 ## Coverage
 
-All 18 locale packs have 264/264 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
+All 18 locale packs have 301/301 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
 
 | Locale | Keys | Identical to EN |
 |--------|------|-----------------|
-| ar | 264 | 2 |
-| de | 264 | 26 |
-| en | 264 | — |
-| es | 264 | 13 |
-| fr | 264 | 16 |
-| it | 264 | 13 |
-| ja | 264 | 4 |
-| ko | 264 | 4 |
-| nl | 264 | 15 |
-| pl | 264 | 9 |
-| pt_BR | 264 | 11 |
-| pt_PT | 264 | 11 |
-| ru | 264 | 2 |
-| tr | 264 | 9 |
-| uk | 264 | 2 |
-| vi | 264 | 10 |
-| zh_CN | 264 | 2 |
-| zh_TW | 264 | 2 |
+| ar | 301 | 3 |
+| de | 301 | 27 |
+| en | 301 | — |
+| es | 301 | 13 |
+| fr | 301 | 18 |
+| it | 301 | 14 |
+| ja | 301 | 4 |
+| ko | 301 | 4 |
+| nl | 301 | 17 |
+| pl | 301 | 10 |
+| pt_BR | 301 | 11 |
+| pt_PT | 301 | 11 |
+| ru | 301 | 3 |
+| tr | 301 | 10 |
+| uk | 301 | 3 |
+| vi | 301 | 11 |
+| zh_CN | 301 | 2 |
+| zh_TW | 301 | 3 |
 
 ## Why "identical to EN" ≠ "untranslated"
 
@@ -55,6 +55,7 @@ The following items in `resize.html` are **not** routed through `messages.json`:
 
 ## Changelog
 
+- v2.8.0: 301 keys (+16). Capture history (title, empty state, clear with confirmation, delete, gone, setting and hint) and recording the tab as a GIF (start, stop, recording bar, toolbar tooltip, error, viewer title, frame count, shortcut description), all translated in the 18 locales.
 - v2.7.0: 285 keys (+13, −5). Reverse image search with several engines (replaces the five Google Lens strings), element capture and its hint, shortcut descriptions (open panel, element, visible part), change shortcuts, all translated in the 18 locales.
 - v2.6.0: 277 keys (+13). PDF options (paper, Letter, whole image, orientation, portrait/landscape, clickable links and their count, save), "only relevant images" switch, convert-on-download source types, all translated in the 18 locales.
 - v2.5.0: 264 keys (+75). Full-page capture, annotate tools (pixelate, blur, box, arrow, text, highlight, colour, thickness, undo/redo), all-tabs scan scope and tab filter, auto-scroll, file name templates and their variables, capture viewer (fit to window, crop, annotate, back to screenshot), support dialog, area capture buttons, PDF and print, parts, new annotate tools, redact tool, transparency backgrounds, copy link, lossless quality label, all translated in the 18 locales.
