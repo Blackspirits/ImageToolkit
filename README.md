@@ -39,7 +39,7 @@ The characters in the demo gallery are fictional. `npm run store:shots` renders 
 ## ✨ Features
 
 ### 🔄 Format Conversion
-Right-click any image and save it as **PNG**, **JPG** or **WebP**. Transparent images get a white background when converting to JPG — no more black artifacts. AVIF images are listed, downloaded as they are and converted to any of those formats; **AVIF as an output** appears by itself on browsers that can write it (Chrome cannot yet), so a format offered always produces exactly that format.
+Right-click any image and save it as **PNG**, **JPG** or **WebP** — even one the page hides under a transparent layer or shows as a CSS background, where Chrome's own menu sees no image. Transparent images get a white background when converting to JPG — no more black artifacts. AVIF images are listed, downloaded as they are and converted to any of those formats; **AVIF as an output** appears by itself on browsers that can write it (Chrome cannot yet), so a format offered always produces exactly that format.
 
 ### 📥 True "Original" Downloads
 **Original** keeps the exact source bytes — GIF animation, SVG vectors and JPEG quality are preserved, and the file extension comes from the real content type, even when the URL has none.
@@ -62,7 +62,7 @@ Capture an **area**, the **visible page** (both with an optional 3/5/10-second d
 
 An **area** belongs to the page: scroll while drawing (or drag against the top or bottom edge) to take more than one screen, its top staying where you started. Once drawn, move it or pull its handles, then **Capture**, **Copy** it straight to the clipboard, or **Cancel** (Enter, Ctrl+C and Esc do the same).
 
-The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, save as **PDF** (A4 or Letter pages, portrait or landscape, or the whole image on tall pages, with the page's **links still clickable**), **Print**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally at full resolution: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, a very long page is split into parts (saved together as a ZIP) instead of being scaled down, progress shows on the toolbar icon and **Esc** cancels. Start it from the panel, by right-clicking the toolbar icon, or with the `Alt+Shift+S` shortcut (customizable in `chrome://extensions/shortcuts`).
+The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, save as **PDF** (A4 or Letter pages, portrait or landscape, or the whole image on tall pages, with the page's **links still clickable**), **Print**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally at full resolution: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, a very long page is split into parts (saved together as a ZIP) instead of being scaled down, progress shows on the toolbar icon and **Esc** cancels. **Capture an element** (a post, a table, a chart) by pointing at it: the wheel or ↑/↓ picks a larger or smaller one, and one taller than the window is captured whole. Start any capture from the panel, by right-clicking the toolbar icon, or with a shortcut: `Alt+Shift+S` for an area, `Alt+Shift+I` opens the panel, and the others can be set in `chrome://extensions/shortcuts`.
 
 ### ✂️ Editor
 The editor opens in a tab next to the page it came from. Crop, rotate and flip with presets for aspect ratios, common resolutions, social networks (Instagram, Facebook, YouTube, X, LinkedIn, Pinterest), TMDB and TheTVDB. Pick the output size and format, then **Save** (`Ctrl/⌘ + S`) or **Copy** (`Ctrl/⌘ + C`) the result.
@@ -86,7 +86,7 @@ Select images and download them one by one (never one Save As dialog per image) 
 - Save As dialog, notifications, side panel or popup
 - Subfolder, file name pattern (original, system, custom prefix or a **template** with `{name}` `{site}` `{domain}` `{title}` `{index}` `{width}` `{height}` `{format}` `{date}` `{time}` and `/` for folders, with a live preview), convert-on-download (optionally only some source types, e.g. WebP and AVIF), ZIP by default
 - Editor presets: show or hide each group (aspect ratios, social media, common sizes, TMDB, TheTVDB) and add up to 24 sizes of your own
-- Optional, off-by-default Google Lens search
+- Optional, off-by-default reverse image search with Google Lens, Bing, Yandex, TinEye or SauceNAO (one opens at once; several get a menu)
 - Auto / light / dark theme (auto follows the system; the panel button switches between light and dark) and 18 interface languages
 
 ### 🌍 Multilingual
@@ -99,7 +99,7 @@ Select images and download them one by one (never one Save As dialog per image) 
 - **Nothing goes to the author** — no servers, no account; images and screenshots are processed locally in your browser
 - **No analytics, no tracking, no remote scripts** — everything is bundled
 - **No cookies on automatic requests** — thumbnails and size checks go only to the image addresses found in the page, without your cookies
-- **`host_permissions: <all_urls>`** — needed to scan pages and to fetch cross-origin images for conversion. Optional actions such as Google Lens only run when enabled and clicked.
+- **`host_permissions: <all_urls>`** — needed to scan pages and to fetch cross-origin images for conversion. Optional actions such as reverse image search only run when enabled and clicked. A one-line script (`hook.js`) remembers where each page was last right-clicked, so the context menu can find an image under a layer; it reads nothing else and sends nothing.
 
 See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
@@ -128,6 +128,8 @@ ImageToolkit/
 ├── offscreen.html/js      Canvas engine: conversion, resize, crop (+ clipboard fallback)
 ├── content.js             Image scanner (injected on demand)
 ├── capture.js             Area-selection overlay (injected on demand)
+├── pick.js                Element picker for element capture (injected on demand)
+├── hook.js                Remembers the right-click position (for the image under the pointer)
 ├── popup.html/css/js      Panel UI: Images, Tools, Settings (popup and side panel)
 ├── resize.html/css/js     Editor tab (Cropper.js)
 ├── view.html/css/js       Capture viewer tab: save, copy, crop, annotate
@@ -147,7 +149,7 @@ ImageToolkit/
 ### Design Decisions
 
 - **Offscreen document** for canvas work — no code is injected into pages to convert images
-- **On-demand scripts** — the scanner and the capture overlay are only injected when you use them, and the live observer stops after a few idle minutes
+- **On-demand scripts** — the scanner, the capture overlay and the element picker are only injected when you use them, and the live observer stops after a few idle minutes; the only script always present is `hook.js`, which keeps the last right-click position
 - **Least trust between contexts** — the service worker only accepts privileged messages from extension pages; content scripts can report captures and new images, nothing else
 - **Real formats** — output names follow the format actually produced, and "Original" keeps the source bytes
 - **Clipboard where there is focus** — the panel and editor write to the clipboard directly; context-menu copies are written from the page you right-clicked

@@ -1,4 +1,4 @@
-# Translation Audit — 2.6.0
+# Translation Audit — 2.7.0
 
 Total keys: 264  
 Audit date: 2026-10-24
@@ -55,6 +55,7 @@ The following items in `resize.html` are **not** routed through `messages.json`:
 
 ## Changelog
 
+- v2.7.0: 285 keys (+13, −5). Reverse image search with several engines (replaces the five Google Lens strings), element capture and its hint, shortcut descriptions (open panel, element, visible part), change shortcuts, all translated in the 18 locales.
 - v2.6.0: 277 keys (+13). PDF options (paper, Letter, whole image, orientation, portrait/landscape, clickable links and their count, save), "only relevant images" switch, convert-on-download source types, all translated in the 18 locales.
 - v2.5.0: 264 keys (+75). Full-page capture, annotate tools (pixelate, blur, box, arrow, text, highlight, colour, thickness, undo/redo), all-tabs scan scope and tab filter, auto-scroll, file name templates and their variables, capture viewer (fit to window, crop, annotate, back to screenshot), support dialog, area capture buttons, PDF and print, parts, new annotate tools, redact tool, transparency backgrounds, copy link, lossless quality label, all translated in the 18 locales.
 - v2.4.1: 189 keys (+10). Editor presets in Settings (groups, own presets). English switched to sentence case; Portuguese (Portugal) consistent "tu" form, sentence case, "Cinzento", "Esc".

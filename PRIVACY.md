@@ -6,7 +6,7 @@
 
 ImageToolkit works on the pages you open it on: it reads the images of those pages, and the screenshots you take, which can contain personal information (names, messages, account details…). **All of this is handled locally in your browser.** Nothing is sent to the author: ImageToolkit has no servers, no account, no analytics and no telemetry, and it does not sell or share data.
 
-What does leave your browser are the requests to the **image addresses found in the page** (to show and save them), described below, and the pages you choose to open (Google Lens, links).
+What does leave your browser are the requests to the **image addresses found in the page** (to show and save them), described below, and the pages you choose to open (reverse image search, links).
 
 ## What is handled, and where
 
@@ -31,11 +31,13 @@ While the panel shows a page's images, the extension **contacts the hosts of tho
 - **No automatic request carries your cookies or can set any.** This covers the thumbnails and previews the panel shows, size and type checks and the fallback downloads: Chrome would otherwise attach your cookies for those hosts to the extension's requests, so ImageToolkit removes them (and any `Set-Cookie` in the answers) with a browser rule limited to its own image requests. The panel waits for that rule before showing any thumbnail; if Chrome ever refuses it, thumbnails are only downloaded the cookie-less way instead. Only the actions you ask for (above) send cookies.
 - At most 100 images per scan are checked for size and 30 for type.
 
-These requests only read data; they are never used to send data anywhere. **Google Lens and the support and author links are different**: they never run automatically and only open when you click them (see below).
+These requests only read data; they are never used to send data anywhere. **Reverse image search and the support and author links are different**: they never run automatically and only open when you click them (see below).
 
 ## Page Content
 
 - **Image scanner** — when you open the panel, a script is injected into the current tab (and its frames) to list its images (URLs, dimensions, alt text). Only if you choose **All tabs**, the same happens in every web page open in that window; browser pages and sleeping tabs are skipped. The list stays in the panel; it is never stored or sent anywhere. Very large inline images are left out of the list to keep it fast. While the panel is in use, the script watches the page for newly loaded images and stops after a few idle minutes.
+- **Right-click position** — a one-line script in every page remembers only where you last right-clicked (two numbers and a time), so ImageToolkit's context menu can find a picture covered by a transparent layer or set as a CSS background. Only when you choose one of its menu items does the extension look at that point for an image address. Nothing is stored or sent.
+- **Element capture** — only when you start it, a picker is injected that outlines the element under the pointer; clicking captures that element like an area (see below). The page does not receive the click.
 - **Load all images** — only when you click it, the page is scrolled to its end to load lazy images and then scrolled back; nothing is clicked or submitted.
 - **Screen capture** — only when you start a capture (button, toolbar menu, or keyboard shortcut), the visible part of the tab is captured and opened in the capture viewer, in a new tab. A full-page capture scrolls the page, captures it screen by screen and stitches the result locally, temporarily hiding fixed elements, then restores the page. A capture is never written to your files unless you save it; while its tab is open it is kept in the extension's local storage (see *Editor handoff*). To keep the page's links clickable in a PDF, the addresses and positions of the visible links are read at the same time and kept with the capture; they go only into the PDF you save.
 - **Capture checks** — a capture belongs to the tab it started in: if another tab comes to the front or the page navigates, it stops, so a screenshot never mixes in another page.
@@ -57,7 +59,7 @@ The clipboard is only written when you ask to copy an image, a URL list, or an e
 
 Apart from the image hosts described above, ImageToolkit contacts no other service automatically. The following actions, only when you click them, open external sites:
 
-- **Google Lens** — off by default. If you enable it in Settings and click the search action, the **full image URL** (including any query string it carries, which on some sites holds an access token) is opened with Google Lens in a new tab, so Google receives it. The image itself is not uploaded by ImageToolkit.
+- **Reverse image search** — off by default. If you enable it in Settings and click the search action, the **full image URL** (including any query string it carries, which on some sites holds an access token) is opened in a new tab with the engine you pick among those you chose in Settings — Google Lens, Bing, Yandex, TinEye or SauceNAO — so that company receives it. The image itself is not uploaded by ImageToolkit.
 - **Support and author links** — the support dialog (♥) and the author link open, only when you click them and in a new tab: Ko-fi, PayPal, Buy Me a Coffee, the project on GitHub (star, issues, translations), the Chrome Web Store listing (store installs only) and the author's page. ImageToolkit sends them nothing; what those sites collect is governed by their own policies.
 
 ## Permissions Explained

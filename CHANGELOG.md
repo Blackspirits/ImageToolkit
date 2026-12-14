@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 
+## [2.7.0] - 2026-12-14
+
+### Added
+- **Capture an element**: point at a post, a table or a chart and it is outlined with its size; the wheel or ↑/↓ chooses a larger or smaller element, a click or Enter captures it (the whole of it when it is taller than the window) and Esc cancels. The page never receives the click. From the panel, the toolbar-icon menu or a shortcut.
+- **Reverse image search with several engines**: Google Lens, Bing, Yandex, TinEye and SauceNAO, chosen in Settings (still off until switched on). One engine opens at once; several get a menu on the image card, the preview and the context menu.
+- **The image under the pointer**: the context menu also works where Chrome sees no image — a picture under a transparent layer (as on many social sites), a CSS background, a video poster.
+- **More shortcuts**: open the panel (`Alt+Shift+I` suggested), and capture an element or the visible part, besides the area and full-page captures. About lists the shortcuts set, with a link to change them.
+
 ## [2.6.0] - 2026-12-14
 
 ### Added
