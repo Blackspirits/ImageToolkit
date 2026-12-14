@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
   locale: 'auto',
   openAsSidePanel: true,
   enableGoogleLens: false,
+  searchEngines: ['lens'],
   subfolder: '',
   filenamePattern: 'original',
   filenamePrefix: 'img_',
@@ -69,7 +70,13 @@ async function buildContextMenus() {
   add({ id: 'custom-resize', title: t('menuCustomResize'), parentId: 'imagetoolkit-parent', ...image });
   if (settings.enableGoogleLens) {
     add({ id: 'sep-3', type: 'separator', parentId: 'imagetoolkit-parent', ...image });
-    add({ id: 'google-lens', title: t('titleSearchSimilar'), parentId: 'imagetoolkit-parent', ...image });
+    const engines = ITK.searchEnginesOf(settings);
+    if (engines.length === 1) {
+      add({ id: `search-${engines[0].id}`, title: t('menuSearchWith', [engines[0].name]), parentId: 'imagetoolkit-parent', ...image });
+    } else {
+      add({ id: 'search-parent', title: t('menuSearchImage'), parentId: 'imagetoolkit-parent', ...image });
+      engines.forEach((engine) => add({ id: `search-${engine.id}`, title: engine.name, parentId: 'search-parent', ...image }));
+    }
   }
 
   // Right-click on the toolbar icon
@@ -154,7 +161,8 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   applySidePanelBehavior(next);
 
   const localeChanged = (prev.locale || 'auto') !== (next.locale || 'auto');
-  const lensChanged = !!prev.enableGoogleLens !== !!next.enableGoogleLens;
+  const lensChanged = !!prev.enableGoogleLens !== !!next.enableGoogleLens
+    || JSON.stringify(prev.searchEngines || null) !== JSON.stringify(next.searchEngines || null);
   if (localeChanged || lensChanged) buildContextMenus().catch(() => {});
 });
 
@@ -174,7 +182,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 
   if (id === 'custom-resize') { openEditor(imageUrl, { site: hostOf(tab?.url), title: tab?.title || '', opener: tab }); return; }
-  if (id === 'google-lens') { openGoogleLens(imageUrl, tab); return; }
+  if (id.startsWith('search-')) { openReverseSearch(id.slice(7), imageUrl, tab); return; }
   if (id === 'copy-to-clipboard') { await copyImageUrl(imageUrl, tab?.id, settings); return; }
 
   // The page the image was saved from, for {site} and {title} in filename templates.
@@ -1526,16 +1534,13 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && !HANDOFF_PAGES.some((page) => info.url.startsWith(page))) forgetTabHandoff(tabId);
 });
 
-function openGoogleLens(imageUrl, tab) {
-  if (!/^https?:/i.test(imageUrl)) {
-    notify(t('googleLensNeedsUrl'), { error: true });
+function openReverseSearch(engineId, imageUrl, tab) {
+  const url = ITK.searchUrl(engineId, imageUrl);
+  if (!url) {
+    notify(t('reverseSearchNeedsUrl'), { error: true });
     return;
   }
-  chrome.tabs.create({
-    url: `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(imageUrl)}`,
-    index: tab ? tab.index + 1 : undefined,
-    active: true,
-  });
+  chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined, active: true });
 }
 
 // ---------- Notifications ----------

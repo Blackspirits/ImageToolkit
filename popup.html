@@ -328,8 +328,12 @@
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-show-notif" checked><span></span></label></div>
           </div>
           <div class="row">
-            <div class="row-label"><label for="setting-google-lens" data-i18n="settingGoogleLens">Google Lens search</label><small data-i18n="settingGoogleLensHint">Allows user-triggered Google Lens searches for image URLs</small></div>
+            <div class="row-label"><label for="setting-google-lens" data-i18n="settingReverseSearch">Reverse image search</label><small data-i18n="settingReverseSearchHint">Opens the image's address with the engines you choose, only when you click</small></div>
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-google-lens"><span></span></label></div>
+          </div>
+          <div class="row row-stack" id="search-engines-row" hidden>
+            <div class="row-label"><span id="search-engines-label" data-i18n="settingSearchEngines">Search engines</span></div>
+            <div class="chip-set" id="setting-search-engines" role="group" aria-labelledby="search-engines-label"></div>
           </div>
         </div>
 
@@ -496,7 +500,7 @@
           <button id="preview-link" class="icon-btn icon-btn-boxed" data-i18n-title="copyLink" title="Copy image link"><svg class="i i-sm"><use href="#i-link"/></svg></button>
           <button id="preview-resize" class="icon-btn icon-btn-boxed" data-i18n-title="openCropTool" title="Open Crop Tool"><svg class="i i-sm"><use href="#i-crop"/></svg></button>
           <button id="preview-open" class="icon-btn icon-btn-boxed" data-i18n-title="titleOpenTab" title="Open in new tab"><svg class="i i-sm"><use href="#i-external"/></svg></button>
-          <button id="preview-lens" class="icon-btn icon-btn-boxed" data-i18n-title="titleSearchSimilar" title="Search similar (Google Lens)"><svg class="i i-sm"><use href="#i-lens"/></svg></button>
+          <button id="preview-lens" class="icon-btn icon-btn-boxed" title="Search this image"><svg class="i i-sm"><use href="#i-lens"/></svg></button>
         </div>
       </div>
     </div>

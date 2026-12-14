@@ -160,6 +160,16 @@ test('file names come from the server, the URL query or the alt text when the pa
   assert.equal(core.asciiFilename('plain.png'), 'plain.png');
 });
 
+test('reverse image search: chosen engines in order, web images only', () => {
+  assert.deepEqual(core.searchEnginesOf({}).map((e) => e.id), ['lens']);
+  assert.deepEqual(core.searchEnginesOf({ searchEngines: ['tineye', 'nope', 'bing'] }).map((e) => e.id), ['bing', 'tineye']);
+  assert.equal(core.searchUrl('lens', 'https://a.test/x.jpg?a=1&b=2'), 'https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fa.test%2Fx.jpg%3Fa%3D1%26b%3D2');
+  assert.match(core.searchUrl('bing', 'https://a.test/x.jpg'), /^https:\/\/www\.bing\.com\/images\/search\?.*imgurl:https%3A/);
+  assert.equal(core.searchUrl('tineye', 'data:image/png;base64,AAAA'), null);
+  assert.equal(core.searchUrl('tineye', 'blob:https://a.test/1'), null);
+  assert.equal(core.searchUrl('unknown', 'https://a.test/x.jpg'), null);
+});
+
 test('calculateDimensions covers crop, fit and resize', () => {
   assert.deepEqual(core.calculateDimensions(400, 200, {}), { outWidth: 400, outHeight: 200, sx: 0, sy: 0, sw: 400, sh: 200 });
   assert.deepEqual(core.calculateDimensions(400, 200, { resizeWidth: 100 }), { outWidth: 100, outHeight: 50, sx: 0, sy: 0, sw: 400, sh: 200 });

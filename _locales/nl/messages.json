@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Verhouding vergrendelen"
   },
-  "titleSearchSimilar": {
-    "message": "Vergelijkbaar zoeken (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Opnamevertraging"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Sleep om een gebied te selecteren · scroll om verder te gaan · Esc om te annuleren"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens zoeken"
-  },
-  "settingGoogleLensHint": {
-    "message": "Staat door jou gestarte Google Lens-zoekopdrachten voor afbeeldings-URL’s toe"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens zoeken is uitgeschakeld in Instellingen"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens heeft een externe afbeeldings-URL nodig"
   },
   "cmdCaptureArea": {
     "message": "Een gebied van de pagina vastleggen",
@@ -1052,5 +1037,39 @@
   "settingConvertFromHint": {
     "message": "Andere typen worden ongewijzigd opgeslagen",
     "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Zoeken met $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Deze afbeelding zoeken",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Omgekeerd zoeken heeft een webafbeelding nodig (http of https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Omgekeerd zoeken op afbeelding staat uit in Instellingen",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Omgekeerd zoeken op afbeelding",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Opent het adres van de afbeelding met de gekozen zoekmachines, alleen na een klik",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Zoekmachines",
+    "description": "Settings: label above the list of reverse image search engines to offer"
   }
 }

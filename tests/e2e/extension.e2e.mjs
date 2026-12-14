@@ -509,6 +509,53 @@ test('preview actions follow the image, not its position, when the grid re-sorts
   await ui.evaluate(() => closePreview());
 });
 
+test('reverse image search: off by default, then one engine opens at once and several offer a menu', async () => {
+  await ui.evaluate(() => saveSettings({ enableGoogleLens: false, searchEngines: ['lens'] }));
+  await freshPanel();
+  const opened = () => ui.evaluate(() => window.__opened || []);
+  await ui.evaluate(() => { chrome.tabs.create = (props) => { (window.__opened ||= []).push(props.url); return Promise.resolve({}); }; });
+  await ui.evaluate((b) => setImages([{ src: b + 'photo.png', width: 30, height: 20 }, { src: 'data:image/png;base64,iVBORw0KGgo=', width: 1, height: 1 }]), base);
+  assert.equal(await ui.evaluate(() => document.querySelector('.gcard [data-act="lens"]').hidden), true);
+  // Settings: the switch shows the engines; the last one cannot be turned off.
+  await ui.click('#tab-btn-settings');
+  assert.equal(await ui.isVisible('#search-engines-row'), false);
+  await ui.check('#setting-google-lens');
+  assert.equal(await ui.isVisible('#search-engines-row'), true);
+  assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll('#setting-search-engines .chip')].map((c) => `${c.textContent}:${c.getAttribute('aria-pressed')}`)),
+    ['Google Lens:true', 'Bing:false', 'Yandex:false', 'TinEye:false', 'SauceNAO:false']);
+  await ui.click('#setting-search-engines [data-engine="lens"]');
+  assert.equal(await ui.getAttribute('#setting-search-engines [data-engine="lens"]', 'aria-pressed'), 'true');
+  await ui.click('#tab-btn-images');
+  // One engine: the card's button opens it directly, named in its title. Inline images cannot be searched.
+  const cards = ui.locator('.gcard');
+  assert.equal(await cards.nth(1).locator('[data-act="lens"]').evaluate((n) => n.hidden), true);
+  const lens = cards.first().locator('[data-act="lens"]');
+  assert.equal(await lens.getAttribute('title'), await ui.evaluate(() => t('menuSearchWith', ['Google Lens'])));
+  await lens.evaluate((n) => n.click());
+  assert.deepEqual(await opened(), [`https://lens.google.com/uploadbyurl?url=${encodeURIComponent(base + 'photo.png')}`]);
+  // Several: a menu of the chosen ones, in a fixed order.
+  await ui.click('#tab-btn-settings');
+  await ui.click('#setting-search-engines [data-engine="tineye"]');
+  await ui.click('#setting-search-engines [data-engine="bing"]');
+  const stored = await waitFor(() => sw.evaluate(() => chrome.storage.sync.get('settings').then(({ settings }) => (settings.searchEngines?.length === 3 ? settings : null))));
+  assert.deepEqual(stored.searchEngines, ['lens', 'bing', 'tineye']);
+  await ui.click('#tab-btn-images');
+  await lens.evaluate((n) => n.click());
+  assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll('.menu [data-engine]')].map((n) => n.textContent)), ['Google Lens', 'Bing', 'TinEye']);
+  await ui.click('.menu [data-engine="tineye"]');
+  assert.equal((await opened()).pop(), `https://tineye.com/search?url=${encodeURIComponent(base + 'photo.png')}`);
+  assert.equal(await ui.locator('.menu').count(), 0);
+  // The preview's button offers the same menu, above the dialog.
+  await ui.evaluate((b) => openPreview(b + 'photo.png'), base);
+  await ui.click('#preview-lens');
+  await ui.click('.menu [data-engine="bing"]');
+  assert.match((await opened()).pop(), /^https:\/\/www\.bing\.com\/images\/search\?.*imgurl:http/);
+  await ui.evaluate(() => closePreview());
+  // The context menu is rebuilt with the engines (a submenu for several).
+  assert.equal(await sw.evaluate(() => buildContextMenus().then(() => 'ok')), 'ok');
+  await ui.evaluate(() => saveSettings({ enableGoogleLens: false, searchEngines: ['lens'] }));
+});
+
 test('the preview dialog keeps focus inside and makes the background inert', async () => {
   await freshPanel();
   await ui.evaluate((b) => setImages([{ src: b + 'photo.png', width: 30, height: 20 }]), base);

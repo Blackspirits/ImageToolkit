@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "鎖定比例"
   },
-  "titleSearchSimilar": {
-    "message": "搜尋相似圖片 (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "截圖延遲"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "拖曳以選取區域 · 捲動可繼續向下選取 · 按 Esc 取消"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens 搜尋"
-  },
-  "settingGoogleLensHint": {
-    "message": "允許由你觸發的 Google Lens 圖片 URL 搜尋"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens 搜尋已在設定中停用"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens 需要遠端圖片 URL"
   },
   "cmdCaptureArea": {
     "message": "擷取頁面區域",
@@ -1051,5 +1036,39 @@
   "settingConvertFromHint": {
     "message": "其他類型按原樣儲存",
     "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "使用 $ENGINE$ 搜尋",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "搜尋此圖片",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "以圖搜圖需要網路圖片（http 或 https）",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "以圖搜圖已在設定中關閉",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "以圖搜圖",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "僅在點擊時，用你選擇的搜尋引擎開啟圖片網址",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "搜尋引擎",
+    "description": "Settings: label above the list of reverse image search engines to offer"
   }
 }

@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Зафиксировать"
   },
-  "titleSearchSimilar": {
-    "message": "Найти похожие (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Задержка захвата"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Выделите область перетаскиванием · прокрутите, чтобы продолжить · Esc — отмена"
-  },
-  "settingGoogleLens": {
-    "message": "Поиск Google Lens"
-  },
-  "settingGoogleLensHint": {
-    "message": "Разрешает запускаемый вами поиск Google Lens по URL изображений"
-  },
-  "googleLensDisabled": {
-    "message": "Поиск Google Lens отключён в настройках"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Для Google Lens нужен удалённый URL изображения"
   },
   "cmdCaptureArea": {
     "message": "Захватить область страницы",
@@ -1052,5 +1037,39 @@
   "settingConvertFromHint": {
     "message": "Остальные типы сохраняются как есть",
     "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Искать в $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Искать это изображение",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Для поиска по картинке нужно изображение из сети (http или https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Обратный поиск изображений выключен в настройках",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Обратный поиск изображений",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Открывает адрес изображения в выбранных поисковиках, только по щелчку",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Поисковые системы",
+    "description": "Settings: label above the list of reverse image search engines to offer"
   }
 }

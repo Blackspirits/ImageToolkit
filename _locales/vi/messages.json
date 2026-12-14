@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "Khóa tỷ lệ"
   },
-  "titleSearchSimilar": {
-    "message": "Tìm ảnh tương tự (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Độ trễ chụp"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "Kéo để chọn vùng · cuộn để chọn tiếp · Esc để hủy"
-  },
-  "settingGoogleLens": {
-    "message": "Tìm kiếm Google Lens"
-  },
-  "settingGoogleLensHint": {
-    "message": "Cho phép tìm kiếm Google Lens do bạn kích hoạt cho URL hình ảnh"
-  },
-  "googleLensDisabled": {
-    "message": "Tìm kiếm Google Lens đã tắt trong Cài đặt"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens cần URL hình ảnh từ xa"
   },
   "cmdCaptureArea": {
     "message": "Chụp một vùng của trang",
@@ -1051,5 +1036,39 @@
   "settingConvertFromHint": {
     "message": "Các loại khác được lưu nguyên trạng",
     "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Tìm bằng $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Tìm hình ảnh này",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Tìm kiếm ngược cần hình ảnh trên web (http hoặc https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Tìm kiếm hình ảnh ngược đang tắt trong Cài đặt",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Tìm kiếm hình ảnh ngược",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Mở địa chỉ hình ảnh bằng các công cụ bạn chọn, chỉ khi bạn nhấp",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Công cụ tìm kiếm",
+    "description": "Settings: label above the list of reverse image search engines to offer"
   }
 }
