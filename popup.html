@@ -364,6 +364,12 @@
             <div class="row-label"><label for="setting-convert-dl" data-i18n="settingConvertOnDl">Convert on download</label><small data-i18n="settingConvertOnDlHint">Only applies when downloading as Original format</small></div>
             <div class="row-ctrl"><select id="setting-convert-dl" class="select select-sm"><option value="none" data-i18n="settingNone">None</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></div>
           </div>
+          <div class="row row-stack" id="convert-from-row" hidden>
+            <div class="row-label"><span id="convert-from-label" data-i18n="settingConvertFrom">Convert only</span><small data-i18n="settingConvertFromHint">The other types are saved as they are</small></div>
+            <div class="chip-set" id="setting-convert-from" role="group" aria-labelledby="convert-from-label">
+              <button class="chip" data-type="jpg" aria-pressed="true">JPG</button><button class="chip" data-type="png" aria-pressed="true">PNG</button><button class="chip" data-type="webp" aria-pressed="true">WebP</button><button class="chip" data-type="avif" aria-pressed="true">AVIF</button><button class="chip" data-type="gif" aria-pressed="true">GIF</button><button class="chip" data-type="svg" aria-pressed="true">SVG</button><button class="chip" data-type="other" aria-pressed="true" data-i18n="filterOther">Other</button>
+            </div>
+          </div>
           <div class="row">
             <label for="setting-zip-default" data-i18n="settingZipDefault">ZIP by default</label>
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-zip-default"><span></span></label></div>

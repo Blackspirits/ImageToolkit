@@ -1044,5 +1044,13 @@
         "example": "14"
       }
     }
+  },
+  "settingConvertFrom": {
+    "message": "Yalnızca dönüştür",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Diğer türler olduğu gibi kaydedilir",
+    "description": "Settings, Convert on download: hint under the source type chips"
   }
 }

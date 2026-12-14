@@ -243,6 +243,10 @@ body.sidepanel .app{height:100vh}
 .row-ctrl{display:flex;align-items:center;gap:8px;flex:none}
 
 .row-template{flex-direction:column;align-items:stretch;gap:8px}
+.row-stack{flex-direction:column;align-items:stretch;gap:8px}
+.row-stack .row-label>span{font-size:12.5px;font-weight:550}
+.chip-set{display:flex;flex-wrap:wrap;gap:6px}
+.chip-set .chip{height:26px;padding:0 10px}
 .template-head{display:flex;flex-direction:column;gap:1px}
 .template-head label{font-size:12.5px;font-weight:550}
 .template-head small{font-size:11px;color:var(--text-3)}

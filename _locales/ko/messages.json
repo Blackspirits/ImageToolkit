@@ -1043,5 +1043,13 @@
         "example": "14"
       }
     }
+  },
+  "settingConvertFrom": {
+    "message": "변환할 형식만",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "다른 형식은 그대로 저장됩니다",
+    "description": "Settings, Convert on download: hint under the source type chips"
   }
 }

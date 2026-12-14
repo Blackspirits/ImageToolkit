@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = {
   filenamePrefix: 'img_',
   filenameTemplate: '{name}',
   convertOnDl: 'none',
+  convertOnDlFrom: null,  // source types "Convert on download" applies to (null: all of them)
   zipDefault: false,
   pdfPaper: 'a4',         // 'a4' | 'letter' | 'image' (the whole image, one tall page per part)
   pdfLandscape: false,
@@ -642,24 +643,43 @@ function blobToDataUrl(blob) {
 
 // "Original" downloads must keep the exact bytes (GIF animation, SVG vectors, JPEG quality),
 // so they bypass the canvas pipeline and take the extension from the real content type.
-async function fetchOriginal(imageUrl) {
-  const blob = await fetchImageBlob(imageUrl);
+// What a downloaded file really is: content first (servers mislabel files), then the declared
+// type, then the URL's extension — except for HTML, which is an error or login page, never an image.
+async function blobImageType(blob, imageUrl) {
   const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
   const mime = (blob.type || '').split(';')[0].trim().toLowerCase();
-  // Content first (servers mislabel files), then the declared type, then the URL's
-  // extension — except for HTML, which is an error or login page, never an image.
-  const format = ITK.sniffImageType(head)
+  return ITK.sniffImageType(head)
     || (ITK.looksLikeSvg(await blob.slice(0, 2048).text()) ? 'svg' : null)
     || ITK.mimeToType(mime)
     || (mime !== 'text/html' ? ITK.extensionToType(imageUrl) : null);
-  if (!format) throw new Error('Unsupported image type');
+}
 
+async function fetchOriginal(imageUrl) {
+  const blob = await fetchImageBlob(imageUrl);
+  const format = await blobImageType(blob, imageUrl);
+  if (!format) throw new Error('Unsupported image type');
   return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format };
 }
 
 // ---------- Processing ----------
+// The original bytes, when encoding would change nothing but lose quality: the image is asked
+// for in its own format at its own size, or is a type "Convert on download" leaves alone
+// (`convertFrom`). Otherwise null, and the image is encoded.
+async function keptOriginal(blob, imageUrl, instructions) {
+  if (ITK.SIZE_KEYS.some((key) => instructions[key] != null)) return null;
+  const type = await blobImageType(blob, imageUrl);
+  if (!type) return null;
+  const target = instructions.format === 'jpeg' ? 'jpg' : instructions.format;
+  const converted = !Array.isArray(instructions.convertFrom)
+    || instructions.convertFrom.includes(ITK.KNOWN_TYPES.includes(type) ? type : 'other');
+  if (type !== target && converted) return null;
+  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format: type, kept: true };
+}
+
 async function processImage(imageUrl, instructions) {
   const blob = await fetchImageBlob(imageUrl);
+  const kept = await keptOriginal(blob, imageUrl, instructions);
+  if (kept) return kept;
   const dataUrl = await blobToDataUrl(blob);
   const result = await offscreenRequest({ action: 'offscreen-process', imageDataUrl: dataUrl, instructions });
   return { ...result, originalSize: blob.size };

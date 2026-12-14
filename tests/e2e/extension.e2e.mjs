@@ -2822,3 +2822,48 @@ test('only relevant images: logos, avatars, ads, social icons and spacers hidden
   assert.equal((await shown()).length, images.length);
   await page.close();
 });
+
+test('a file already in the format asked for, at its size, keeps its bytes; "Convert on download" can skip types', async () => {
+  const bytesOf = (r) => Buffer.from(r.dataUrl.split(',')[1], 'base64');
+  // PNG asked as PNG: the original file, not a re-encoded copy.
+  const same = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'png' } });
+  assert.equal(same.format, 'png');
+  assert.ok(bytesOf(same).equals(FIXTURES['photo.png']));
+  // Resized: encoded.
+  const resized = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'png', width: 10, height: 10 } });
+  assert.equal(resized.width, 10);
+  assert.ok(!bytesOf(resized).equals(FIXTURES['photo.png']));
+  // Converting only WebP and AVIF: a PNG stays a PNG; converting PNG makes a JPG.
+  const skipped = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'jpeg', convertFrom: ['webp', 'avif'] } });
+  assert.equal(skipped.format, 'png');
+  assert.ok(bytesOf(skipped).equals(FIXTURES['photo.png']));
+  const converted = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'jpeg', convertFrom: ['png'] } });
+  assert.equal(converted.format, 'jpeg');
+  assert.deepEqual([...bytesOf(converted).subarray(0, 3)], [0xff, 0xd8, 0xff]);
+
+  // The panel sends the types chosen in Settings, only for "Original" downloads.
+  await freshPanel();
+  await ui.evaluate(() => { state.settings.convertOnDl = 'jpeg'; state.settings.convertOnDlFrom = ['webp', 'avif']; });
+  assert.deepEqual(await ui.evaluate(() => buildInstructions('original').convertFrom), ['webp', 'avif']);
+  assert.equal(await ui.evaluate(() => buildInstructions('png').convertFrom), undefined);
+  await ui.evaluate(() => { state.settings.convertOnDlFrom = null; });
+  assert.equal(await ui.evaluate(() => buildInstructions('original').convertFrom), undefined);
+  // Settings: the chips show while a conversion is chosen; the last one cannot be turned off.
+  await ui.evaluate(() => saveSettings({ convertOnDl: 'jpeg', convertOnDlFrom: null }));
+  await freshPanel();
+  await ui.click('#tab-btn-settings');
+  assert.equal(await ui.isVisible('#convert-from-row'), true);
+  for (const type of ['jpg', 'png', 'gif', 'svg', 'other']) await ui.click(`#setting-convert-from [data-type="${type}"]`);
+  await ui.click('#setting-convert-from [data-type="webp"]');
+  await ui.click('#setting-convert-from [data-type="avif"]');
+  assert.equal(await ui.getAttribute('#setting-convert-from [data-type="avif"]', 'aria-pressed'), 'true');
+  const stored = await waitFor(async () => {
+    const s = (await sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings));
+    return JSON.stringify(s.convertOnDlFrom) === '["avif"]' ? s : null;
+  });
+  assert.deepEqual(stored.convertOnDlFrom, ['avif']);
+  await ui.selectOption('#setting-convert-dl', 'none');
+  assert.equal(await ui.isVisible('#convert-from-row'), false);
+  await ui.evaluate(() => saveSettings({ convertOnDl: 'none', convertOnDlFrom: null }));
+  await ui.click('#tab-btn-images');
+});

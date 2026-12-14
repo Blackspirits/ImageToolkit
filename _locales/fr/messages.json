@@ -1043,5 +1043,13 @@
         "example": "14"
       }
     }
+  },
+  "settingConvertFrom": {
+    "message": "Convertir uniquement",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Les autres types sont enregistrés tels quels",
+    "description": "Settings, Convert on download: hint under the source type chips"
   }
 }

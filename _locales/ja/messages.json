@@ -1043,5 +1043,13 @@
         "example": "14"
       }
     }
+  },
+  "settingConvertFrom": {
+    "message": "変換する形式",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "その他の形式はそのまま保存されます",
+    "description": "Settings, Convert on download: hint under the source type chips"
   }
 }

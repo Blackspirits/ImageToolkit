@@ -982,6 +982,36 @@ function openDownloadMenu(anchor, img) {
 
 document.addEventListener('pointerdown', (e) => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
 
+// "Convert on download" for some source types only (WebP and AVIF to JPG, say): the rest keep
+// their bytes. All pressed (the default) converts everything; the last one cannot be unpressed.
+const CONVERT_TYPES = ['jpg', 'png', 'webp', 'avif', 'gif', 'svg', 'other'];
+function convertFromSetting(settings = state.settings) {
+  const list = Array.isArray(settings.convertOnDlFrom) ? settings.convertOnDlFrom.filter((t) => CONVERT_TYPES.includes(t)) : [];
+  return list.length && list.length < CONVERT_TYPES.length ? list : null;
+}
+
+function initConvertFrom() {
+  const group = $('setting-convert-from');
+  const paint = () => {
+    const on = convertFromSetting() || CONVERT_TYPES;
+    group.querySelectorAll('.chip').forEach((chip) => chip.setAttribute('aria-pressed', String(on.includes(chip.dataset.type))));
+    $('convert-from-row').hidden = $('setting-convert-dl').value === 'none';
+  };
+  group.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    const on = new Set(convertFromSetting() || CONVERT_TYPES);
+    if (on.has(chip.dataset.type)) on.delete(chip.dataset.type); else on.add(chip.dataset.type);
+    if (!on.size) return;
+    const list = CONVERT_TYPES.filter((t) => on.has(t));
+    saveSettings({ convertOnDlFrom: list.length === CONVERT_TYPES.length ? null : list });
+    state.settings.convertOnDlFrom = list.length === CONVERT_TYPES.length ? null : list;
+    paint();
+  });
+  $('setting-convert-dl').addEventListener('change', paint);
+  paint();
+}
+
 // ============================================================
 // Downloads
 // ============================================================
@@ -990,9 +1020,12 @@ function buildInstructions(format, img = null, index = 0) {
   const s = state.settings;
   let fmt = format;
   // "Convert on download" only applies when the user asked for the original format.
-  if (fmt === 'original' && s.convertOnDl && s.convertOnDl !== 'none') fmt = s.convertOnDl;
+  const converting = fmt === 'original' && s.convertOnDl && s.convertOnDl !== 'none';
+  if (converting) fmt = s.convertOnDl;
   // "Original" keeps the exact bytes; the background picks the extension from the real content type.
   const ins = fmt === 'original' ? { passthrough: true } : { format: fmt === 'jpg' ? 'jpeg' : fmt, quality: s.defaultQuality / 100 };
+  // Only some source types converted: the background checks the real type of each file.
+  if (converting && convertFromSetting(s)) ins.convertFrom = convertFromSetting(s);
   ins.silent = true;
   const page = pageOf(img);
   Object.assign(ins, {
@@ -1686,6 +1719,7 @@ function initSettings() {
   bind('setting-filename', 'filenamePattern', ...asValue('original'));
   bind('setting-prefix', 'filenamePrefix', ...asValue('img_'));
   bind('setting-convert-dl', 'convertOnDl', ...asValue('none'));
+  initConvertFrom();
 
   bind('setting-template', 'filenameTemplate', ...asValue('{name}'));
   initTemplateEditor();
