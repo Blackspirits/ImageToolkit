@@ -31,7 +31,7 @@ While the panel shows a page's images, the extension **contacts the hosts of tho
 - **No automatic request carries your cookies or can set any.** This covers the thumbnails and previews the panel shows, size and type checks and the fallback downloads: Chrome would otherwise attach your cookies for those hosts to the extension's requests, so ImageToolkit removes them (and any `Set-Cookie` in the answers) with a browser rule limited to its own image requests. The panel waits for that rule before showing any thumbnail; if Chrome ever refuses it, thumbnails are only downloaded the cookie-less way instead. Only the actions you ask for (above) send cookies.
 - At most 100 images per scan are checked for size and 30 for type.
 
-These requests only read data; they are never used to send data anywhere. **Google Lens and the Ko-fi and author links are different**: they never run automatically and only open when you click them (see below).
+These requests only read data; they are never used to send data anywhere. **Google Lens and the support and author links are different**: they never run automatically and only open when you click them (see below).
 
 ## Page Content
 
@@ -58,7 +58,7 @@ The clipboard is only written when you ask to copy an image, a URL list, or an e
 Apart from the image hosts described above, ImageToolkit contacts no other service automatically. The following actions, only when you click them, open external sites:
 
 - **Google Lens** — off by default. If you enable it in Settings and click the search action, the **full image URL** (including any query string it carries, which on some sites holds an access token) is opened with Google Lens in a new tab, so Google receives it. The image itself is not uploaded by ImageToolkit.
-- **Ko-fi / BlackSpirits** — if you click the support or author links, those pages open in a new tab.
+- **Support and author links** — the support dialog (♥) and the author link open, only when you click them and in a new tab: Ko-fi, PayPal, Buy Me a Coffee, the project on GitHub (star, issues, translations), the Chrome Web Store listing (store installs only) and the author's page. ImageToolkit sends them nothing; what those sites collect is governed by their own policies.
 
 ## Permissions Explained
 
