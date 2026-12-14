@@ -35,6 +35,8 @@ const PAIRS = [
   ['accent-text', ['bg-elev'], 4.5], ['accent-text', ['bg-elev', 'accent-soft'], 4.5], ['accent-text', ['bg-sunken'], 4.5],
   ['success', ['bg-elev', 'success-soft'], 4.5], ['danger', ['bg-elev', 'danger-soft'], 4.5],
   ['warning', ['bg-elev', 'warning-soft'], 3], ['cyan', ['bg-elev', 'cyan-soft'], 3], // icons: non-text 3:1
+  // primary buttons: their text on both ends of the gradient
+  ['on-primary', ['primary-a'], 4.5], ['on-primary', ['primary-b'], 4.5],
 ];
 
 // Non-text (WCAG 1.4.11). Literal colours (#…) are allowed on either side.
@@ -46,7 +48,7 @@ const NON_TEXT = [
   // selected segment ring and focused field border
   ['accent', ['bg-elev'], 3], ['accent', ['bg-sunken'], 3],
   // checked switch (primary gradient ends) against the card, and its knob
-  ['#6d4dff', ['bg-elev'], 3], ['#5a54f0', ['bg-elev'], 3], ['#ffffff', ['#5a54f0'], 3],
+  ['primary-a', ['bg-elev'], 3], ['primary-b', ['bg-elev'], 3], ['on-primary', ['primary-a'], 3], ['on-primary', ['primary-b'], 3],
 ];
 
 // Controls whose boundary or state indicator must use the tokens checked above.

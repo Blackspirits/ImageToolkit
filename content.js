@@ -339,7 +339,7 @@
     if (!document.getElementById(HIGHLIGHT_STYLE_ID)) {
       const style = document.createElement('style');
       style.id = HIGHLIGHT_STYLE_ID;
-      style.textContent = `[${HIGHLIGHT_ATTR}]{outline:3px solid #7c5cff!important;outline-offset:2px!important;box-shadow:0 0 0 6px rgba(124,92,255,.25)!important;transition:outline-color .15s,box-shadow .15s!important}`;
+      style.textContent = `[${HIGHLIGHT_ATTR}]{outline:3px solid #8839ef!important;outline-offset:2px!important;box-shadow:0 0 0 6px rgba(136,57,239,.25)!important;transition:outline-color .15s,box-shadow .15s!important}`;
       (document.head || document.documentElement).appendChild(style);
     }
 

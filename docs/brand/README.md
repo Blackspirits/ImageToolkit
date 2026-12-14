@@ -9,7 +9,7 @@
 
 ## Mark
 
-A single continuous image frame that opens into an export arrow, on a cyan → indigo → violet tile.
+A single continuous image frame that opens into an export arrow, on a sapphire → blue → mauve tile, taken from the Catppuccin palette (Latte in light, Mocha in dark).
 Every cut has the same elements in the same place: frame, sun, a mountain with a smaller, lighter one behind it, and arrow. Only the stroke weight and the finish change with size (optical sizing), so small icons stay crisp without changing the mark:
 
 | Cut | File | Use | Stroke | Finish |
@@ -31,10 +31,10 @@ Every cut has the same elements in the same place: frame, sun, a mountain with a
 
 | Role | Value |
 |---|---|
-| Tile gradient | `#1FC8F2` → `#5A6BFF` → `#7F55F5` → `#A24DEE` |
-| Ink (light / dark) | `#16162A` / `#F4F4FA` |
-| "Toolkit" on light | `#2F7FE6` → `#4F5CEF` → `#6E4AE6` |
-| "Toolkit" on dark | `#3A8DF5` → `#5A6BFF` → `#7B55F5` |
+| Tile gradient | `#209FB5` → `#1E66F5` → `#6B45F2` → `#8839EF` (Catppuccin Latte sapphire → blue → mauve) |
+| Ink (light / dark) | `#4C4F69` / `#CDD6F4` (Latte / Mocha text) |
+| "Toolkit" on light | `#1E66F5` → `#5A4BF2` → `#8839EF` |
+| "Toolkit" on dark | `#89B4FA` → `#B4BEFE` → `#CBA6F7` (Mocha blue → lavender → mauve) |
 
 ## Don't
 

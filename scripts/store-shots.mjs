@@ -460,23 +460,23 @@ function slideHtml(locale, index, theme, layout, shots) {
   return `<!doctype html><html lang="${HTML_LANG(locale)}"><head><meta charset="utf-8"><style>
     *{box-sizing:border-box;margin:0}
     body{width:1280px;height:800px;overflow:hidden;font-family:Inter,"Segoe UI",system-ui,sans-serif;
-      background:${dark ? 'radial-gradient(1000px 700px at 85% 10%,#3b1f6b 0%,transparent 60%),radial-gradient(900px 600px at 10% 100%,#10324a 0%,transparent 60%),#0a0a12' : 'radial-gradient(900px 700px at 90% 0%,#e9dcff 0%,transparent 60%),radial-gradient(800px 600px at 0% 100%,#ffe4f1 0%,transparent 55%),#f6f5fb'};
-      color:${dark ? '#fff' : '#1b1b29'}}
+      background:${dark ? 'radial-gradient(1000px 700px at 85% 10%,#45346f 0%,transparent 60%),radial-gradient(900px 600px at 10% 100%,#1d3a52 0%,transparent 60%),#11111b' : 'radial-gradient(900px 700px at 90% 0%,#e3d2fb 0%,transparent 60%),radial-gradient(800px 600px at 0% 100%,#d3e8f0 0%,transparent 55%),#eff1f5'};
+      color:${dark ? '#cdd6f4' : '#4c4f69'}}
     .frame{position:absolute;border-radius:22px;border:1px solid ${dark ? 'rgba(255,255,255,.35)' : 'rgba(20,20,40,.12)'};box-shadow:0 30px 70px -20px rgba(0,0,0,${dark ? '.75' : '.35'})}
     .copy{position:absolute;left:${copyLeft}px;right:${layout === 'panel' ? 120 : 44}px;top:50%;transform:translateY(-50%)}
     .cjk h1{white-space:nowrap}
     .ko p,.ko li{word-break:keep-all}
-    .page{overflow:hidden;background:#0b0b10}
+    .page{overflow:hidden;background:#11111b}
     .page img{display:block;width:100%}
-    .page i{position:absolute;left:0;right:0;bottom:0;height:160px;background:linear-gradient(transparent,#0b0b10)}
+    .page i{position:absolute;left:0;right:0;bottom:0;height:160px;background:linear-gradient(transparent,#11111b)}
     .copy[dir="rtl"] li{flex-direction:row}
-    .pill{display:inline-block;padding:10px 26px;border-radius:999px;background:#fff;color:#8b5cf6;font-weight:700;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
+    .pill{display:inline-block;padding:10px 26px;border-radius:999px;background:#fff;color:#8839ef;font-weight:700;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.12)}
     h1{margin-top:34px;font-size:58px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
-    h1 em{font-style:normal;color:#e93aa8}
-    p{margin-top:20px;font-size:21px;line-height:1.45;color:${dark ? 'rgba(255,255,255,.82)' : '#4a4a62'}}
-    ul{margin-top:26px;padding:24px 28px;list-style:none;border-radius:22px;background:#fff;color:#22223a;box-shadow:0 14px 40px rgba(0,0,0,.18)}
+    h1 em{font-style:normal;color:${dark ? '#f5c2e7' : '#8839ef'}}
+    p{margin-top:20px;font-size:21px;line-height:1.45;color:${dark ? '#bac2de' : '#5c5f77'}}
+    ul{margin-top:26px;padding:24px 28px;list-style:none;border-radius:22px;background:#fff;color:#4c4f69;box-shadow:0 14px 40px rgba(0,0,0,.18)}
     li{display:flex;align-items:center;gap:14px;font-size:19px;font-weight:700;padding:6px 0}
-    li::before{content:"";width:14px;height:14px;border-radius:50%;background:#22c55e;flex:none}
+    li::before{content:"";width:14px;height:14px;border-radius:50%;background:#40a02b;flex:none}
   </style></head><body${cjk}>${frames}<div class="copy"${rtl ? ' dir="rtl"' : ''}><span class="pill">${label}</span><h1>${heading}</h1><p>${sub}</p>${list}</div></body></html>`;
 }
 
@@ -494,11 +494,11 @@ function fitCopy() {
 const jpg = (name) => `data:image/jpeg;base64,${fs.readFileSync(path.join(ROOT, 'docs/store/demo', name)).toString('base64')}`;
 const svg = (file) => `data:image/svg+xml;base64,${fs.readFileSync(path.join(ROOT, file)).toString('base64')}`;
 const TILE_CSS = `*{box-sizing:border-box;margin:0}
-  body{overflow:hidden;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#fff;
-    background:radial-gradient(700px 500px at 90% 0%,#3b1f6b 0%,transparent 65%),radial-gradient(600px 400px at 0% 100%,#10324a 0%,transparent 60%),#0a0a12}
+  body{overflow:hidden;font-family:Inter,"Segoe UI",system-ui,sans-serif;color:#cdd6f4;
+    background:radial-gradient(700px 500px at 90% 0%,#45346f 0%,transparent 65%),radial-gradient(600px 400px at 0% 100%,#1d3a52 0%,transparent 60%),#11111b}
   .card{position:absolute;border-radius:14px;border:1px solid rgba(255,255,255,.3);object-fit:cover;box-shadow:0 20px 40px -12px rgba(0,0,0,.8)}
   .frame{position:absolute;border-radius:16px;border:1px solid rgba(255,255,255,.35);box-shadow:0 30px 60px -20px rgba(0,0,0,.8)}
-  em{font-style:normal;color:#e93aa8}`;
+  em{font-style:normal;color:#f5c2e7}`;
 
 async function promoTiles(shots) {
   const outDir = path.join(ROOT, 'docs/store/promo');

@@ -9,7 +9,7 @@ html,body{height:100%;overflow:hidden}
 /* ---------- Top bar ---------- */
 .topbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;min-height:56px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--bg-glass);backdrop-filter:blur(12px);flex:none;z-index:2}
 .topbar-brand{display:flex;align-items:center;gap:10px;min-width:0}
-.topbar-logo{filter:drop-shadow(0 3px 6px rgba(90,84,240,.45))}
+.topbar-logo{filter:drop-shadow(0 3px 6px rgba(136,57,239,.4))}
 .topbar h1{font-size:15px;font-weight:750;letter-spacing:-.01em;white-space:nowrap}
 .topbar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .pill{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:var(--r-pill);border:1px solid var(--line-strong);background:var(--bg-elev);font-size:12px;font-weight:650;color:var(--text-2);font-variant-numeric:tabular-nums;white-space:nowrap}

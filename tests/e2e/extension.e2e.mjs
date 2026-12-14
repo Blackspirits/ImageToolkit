@@ -1799,6 +1799,21 @@ test('the header theme button flips light/dark; Automatic is only chosen in Sett
   await ui.evaluate(() => { applyTheme('auto'); saveSettings({ theme: 'auto' }); });
 });
 
+test('primary buttons are painted with the theme gradient in light and dark', async () => {
+  await freshPanel();
+  for (const theme of ['light', 'dark']) {
+    await ui.evaluate((t) => applyTheme(t), theme);
+    const { image, color } = await ui.evaluate(() => {
+      const style = getComputedStyle(document.getElementById('btn-convert-url'));
+      return { image: style.backgroundImage, color: style.color };
+    });
+    // A var() that cannot resolve leaves the button with no background at all.
+    assert.match(image, /^linear-gradient\(/, `${theme}: ${image}`);
+    assert.equal(color, theme === 'dark' ? 'rgb(17, 17, 27)' : 'rgb(255, 255, 255)', theme);
+  }
+  await ui.evaluate(() => applyTheme('auto'));
+});
+
 test('transparency background: checkerboard, white, grey, black, shown on the button', async () => {
   await freshPanel();
   await ui.evaluate(() => setChecker('auto', false));

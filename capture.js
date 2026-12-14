@@ -12,7 +12,8 @@
   // Prevent double injection
   if (document.getElementById('imagetoolkit-capture-overlay')) return;
 
-  const ACCENT = '#7c5cff';
+  // Catppuccin Mocha, like the extension: mauve accent, crust and text.
+  const ACCENT = '#cba6f7', ON_ACCENT = '#11111b', CRUST = 'rgba(17,17,27,0.92)', TEXT = '#cdd6f4';
   const FONT = '600 12.5px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif';
   const EDGE = 36;      // px from the top or bottom of the window where dragging scrolls the page
   const MIN_SIZE = 10;  // smaller areas are not an area: the hint comes back
@@ -30,7 +31,7 @@
   const overlay = document.createElement('div');
   overlay.id = 'imagetoolkit-capture-overlay';
   css(overlay, {
-    position: 'fixed', inset: '0', zIndex: '2147483647', background: 'rgba(10,10,20,0.45)',
+    position: 'fixed', inset: '0', zIndex: '2147483647', background: 'rgba(17,17,27,0.45)',
     cursor: 'crosshair', userSelect: 'none', WebkitUserSelect: 'none', touchAction: 'none',
   });
 
@@ -38,7 +39,7 @@
   const box = document.createElement('div');
   css(box, {
     position: 'fixed', display: 'none', boxSizing: 'border-box', cursor: 'move',
-    border: `1.5px solid ${ACCENT}`, borderRadius: '2px', boxShadow: '0 0 0 100vmax rgba(10,10,20,0.45)',
+    border: `1.5px solid ${ACCENT}`, borderRadius: '2px', boxShadow: '0 0 0 100vmax rgba(17,17,27,0.45)',
   });
 
   const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -58,16 +59,16 @@
   const label = document.createElement('div');
   css(label, {
     position: 'fixed', display: 'none', pointerEvents: 'none', whiteSpace: 'nowrap', background: ACCENT,
-    color: '#fff', padding: '3px 8px', borderRadius: '6px', font: FONT, fontVariantNumeric: 'tabular-nums',
+    color: ON_ACCENT, padding: '3px 8px', borderRadius: '6px', font: FONT, fontVariantNumeric: 'tabular-nums',
     boxShadow: '0 4px 14px rgba(0,0,0,.3)',
   });
 
   const pill = (text) => {
     const el = document.createElement('div');
     css(el, {
-      position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(20,20,32,0.92)',
+      position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', background: CRUST,
       width: 'max-content', maxWidth: 'calc(100vw - 32px)', textAlign: 'center', boxSizing: 'border-box',
-      color: '#fff', padding: '10px 18px', borderRadius: '999px', font: FONT, pointerEvents: 'none',
+      color: TEXT, padding: '10px 18px', borderRadius: '999px', font: FONT, pointerEvents: 'none',
       boxShadow: '0 8px 30px rgba(0,0,0,.35)', border: '1px solid rgba(255,255,255,.12)', backdropFilter: 'blur(8px)',
     });
     el.textContent = text;
@@ -78,15 +79,15 @@
   const bar = document.createElement('div');
   css(bar, {
     position: 'fixed', display: 'none', gap: '6px', padding: '6px', borderRadius: '12px', cursor: 'default',
-    background: 'rgba(20,20,32,0.94)', border: '1px solid rgba(255,255,255,.14)', boxShadow: '0 10px 30px rgba(0,0,0,.4)',
+    background: CRUST, border: '1px solid rgba(205,214,244,.16)', boxShadow: '0 10px 30px rgba(0,0,0,.4)',
   });
   const button = (text, primary) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = text;
     css(b, {
-      font: FONT, padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', color: '#fff',
-      border: primary ? '0' : '1px solid rgba(255,255,255,.22)', background: primary ? ACCENT : 'transparent',
+      font: FONT, padding: '7px 14px', borderRadius: '8px', cursor: 'pointer', color: primary ? ON_ACCENT : TEXT,
+      border: primary ? '0' : '1px solid rgba(205,214,244,.25)', background: primary ? ACCENT : 'transparent',
     });
     return b;
   };
@@ -97,7 +98,8 @@
   bar.append(cancelBtn, copyBtn, captureBtn);
 
   overlay.append(box, label, hint, bar);
-  (document.body || document.documentElement).appendChild(overlay);
+  // On <html>: a <body> with a transform or filter would turn `fixed` into its own frame.
+  document.documentElement.appendChild(overlay);
 
   // ---------- State ----------
   // sel: the area in document coordinates. mode: 'idle' (nothing drawn), 'draw', 'move',
@@ -120,7 +122,7 @@
   function render() {
     if (!sel) {
       box.style.display = label.style.display = bar.style.display = 'none';
-      overlay.style.background = 'rgba(10,10,20,0.45)';
+      overlay.style.background = 'rgba(17,17,27,0.45)';
       return;
     }
     overlay.style.background = 'transparent'; // the box-shadow now does the dimming
@@ -242,7 +244,7 @@
 
   function toast(text, error = false) {
     const el = pill(text);
-    css(el, { top: 'auto', bottom: '28px', zIndex: '2147483647', background: error ? 'rgba(160,30,40,0.95)' : 'rgba(20,20,32,0.92)' });
+    css(el, { top: 'auto', bottom: '28px', zIndex: '2147483647', background: error ? '#f38ba8' : CRUST, color: error ? ON_ACCENT : TEXT });
     (document.body || document.documentElement).appendChild(el);
     setTimeout(() => el.remove(), 1800);
   }

@@ -15,7 +15,7 @@
 
 ## 🎨 Brand
 
-The mark is a single continuous image frame that opens into an export arrow: find an image, work on it, take it with you. It sits on a cyan → indigo → violet tile, the same gradient the interface uses in its light, dark and automatic themes.
+The mark is a single continuous image frame that opens into an export arrow: find an image, work on it, take it with you. It sits on a sapphire → blue → mauve tile from the Catppuccin palette, which the interface also uses: Latte in the light theme, Mocha in the dark one.
 
 - Vector sources and usage rules live in [`docs/brand`](docs/brand): three cuts of the mark (Master for 64 px and up, Compact for 32/48 px, Micro for 16 px) and the light/dark wordmark.
 - `npm run build:icons` renders every PNG in `icons/` from those sources, including the 128 px store icon with the 16 px padding the Chrome Web Store asks for.
