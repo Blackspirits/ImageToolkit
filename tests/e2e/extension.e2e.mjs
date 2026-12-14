@@ -2568,17 +2568,18 @@ test('area capture: Copy puts the area on the clipboard without opening the view
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
   const page = await areaPage();
   const known = new Set(ctx.pages());
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  await page.evaluate(() => navigator.clipboard.writeText('').catch(() => {})); // no image left by an earlier test
   await page.mouse.move(50, 50); await page.mouse.down(); await page.mouse.move(250, 150, { steps: 4 }); await page.mouse.up();
   await page.click('#imagetoolkit-capture-overlay button[data-act="copy"]');
-  const size = await waitFor(() => page.evaluate(async () => {
+  const size = await waitFor(() => page.evaluate(async (want) => {
     try {
       const [item] = await navigator.clipboard.read();
-      const blob = await item.getType('image/png');
-      const bmp = await createImageBitmap(blob);
-      return `${bmp.width}x${bmp.height}`;
+      const bmp = await createImageBitmap(await item.getType('image/png'));
+      const got = `${bmp.width}x${bmp.height}`;
+      return got === want ? got : null;
     } catch { return null; }
-  }), 10000);
-  const dpr = await page.evaluate(() => devicePixelRatio);
+  }, `${200 * dpr}x${100 * dpr}`), 10000);
   assert.equal(size, `${200 * dpr}x${100 * dpr}`);
   await new Promise((r) => setTimeout(r, 400));
   assert.equal(ctx.pages().some((p) => !known.has(p) && p.url().includes('view.html')), false);
@@ -2587,18 +2588,18 @@ test('area capture: Copy puts the area on the clipboard without opening the view
 
 // 40 bands of 1000 px: 40 000 px, more than one image may hold (16 384 device px).
 const LONG_COLOURS = Array.from({ length: 40 }, (_, b) => [(b * 61) % 256, (b * 113 + 30) % 256, (b * 37 + 90) % 256]);
-FIXTURES['long.html'] = Buffer.from('<!doctype html><title>long</title><style>body{margin:0}div{height:1000px}</style><body>'
+FIXTURES['very-long.html'] = Buffer.from('<!doctype html><title>very long</title><style>body{margin:0}div{height:1000px}</style><body>'
   + LONG_COLOURS.map((c) => `<div style="background:rgb(${c.join(',')})"></div>`).join('') + '</body>');
 
 test('full-page capture of a very long page: split into parts at full resolution, nothing cut or repeated', async () => {
-  const page = await screenPage('long.html', 800, 900);
+  const page = await screenPage('very-long.html', 800, 900);
   await page.bringToFront();
   const known = new Set(ctx.pages());
-  const res = await send({ action: 'captureFullPage', tabId: await tabIdOf(base + 'long.html') });
+  const res = await send({ action: 'captureFullPage', tabId: await tabIdOf(base + 'very-long.html') });
   assert.equal(res.success, true, JSON.stringify(res));
   assert.equal(res.truncated, false);
   const dpr = await page.evaluate(() => devicePixelRatio);
-  assert.equal(res.parts, Math.ceil((40000 * dpr) / 16384));
+  assert.equal(res.parts, Math.ceil((40000 * dpr) / 16384), JSON.stringify({ res, dpr, page: await page.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollHeight, scrollY]) }));
   const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 10000);
   await viewer.setViewportSize({ width: 1100, height: 800 });
   await viewer.waitForSelector('#app[data-ready="true"]');
