@@ -2656,6 +2656,8 @@ test('full-page capture of a very long page: split into parts at full resolution
       return { cancelled: true };
     };
     document.getElementById(id).click();
+    // The PDF button opens its options; their Save makes the file.
+    if (id === 'btn-pdf') document.getElementById('pdf-save').click();
   }), button);
   const zip = await handed('btn-save');
   assert.match(zip.filename, /\.zip$/);
@@ -2663,7 +2665,7 @@ test('full-page capture of a very long page: split into parts at full resolution
   const pdf = await handed('btn-pdf');
   assert.match(pdf.filename, /\.pdf$/);
   assert.ok(pdf.text.startsWith('%PDF-1.4') && pdf.text.trimEnd().endsWith('%%EOF'));
-  const pages = seen.sizes.reduce((n, [w, h]) => n + Math.ceil(h / Math.round(w * 841.89 / 595.28)), 0);
+  const pages = seen.sizes.reduce((n, [w, h]) => n + Math.ceil(h / Math.floor(w * 841.89 / 595.28)), 0);
   assert.equal(Number(pdf.text.match(/\/Count (\d+)/)[1]), pages);
   // Every cross-reference points at its object.
   const xref = Number(pdf.text.match(/startxref\n(\d+)/)[1]);
@@ -2676,6 +2678,83 @@ test('full-page capture of a very long page: split into parts at full resolution
   await viewer.waitForSelector('.cropper-container', { timeout: 10000 });
   const last = seen.sizes.at(-1);
   assert.equal(await viewer.textContent('#info-text'), `${last[0]} × ${last[1]} px`);
+  await viewer.close();
+  await page.close();
+});
+
+// Links at known places on a page two screens tall; the second sits below the first screen.
+FIXTURES['links.html'] = Buffer.from('<!doctype html><title>links</title><style>body{margin:0;height:2400px;font:20px sans-serif}'
+  + 'a{position:absolute;display:block;width:200px;height:40px}</style><body>'
+  + '<a id="one" href="https://example.com/one" style="left:100px;top:120px">one</a>'
+  + '<a id="two" href="https://example.com/two?a=(b)" style="left:300px;top:1500px">two</a>'
+  + '<a id="js" href="javascript:alert(1)" style="left:100px;top:300px">js</a>'
+  + '<a id="hidden" href="https://example.com/hidden" style="left:100px;top:400px;visibility:hidden">hidden</a></body>');
+
+test('PDF of a full-page capture: paper, orientation, whole image, and the page\'s links clickable', async () => {
+  const page = await screenPage('links.html', 800, 900);
+  await page.bringToFront();
+  const known = new Set(ctx.pages());
+  const res = await send({ action: 'captureFullPage', tabId: await tabIdOf(base + 'links.html') });
+  assert.equal(res.success, true, JSON.stringify(res));
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 10000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const width = await viewer.evaluate(() => document.getElementById('shot').naturalWidth);
+
+  const pdfWith = (options) => viewer.evaluate(async ({ paper, orientation, links }) => {
+    document.getElementById('btn-pdf').click();
+    const panel = document.getElementById('pdf-panel');
+    if (!panel.matches(':popover-open')) throw new Error('panel closed');
+    const hint = document.getElementById('pdf-links-hint').textContent;
+    document.querySelector(`#pdf-paper [data-value="${paper}"]`).click();
+    if (orientation) document.querySelector(`#pdf-orientation [data-value="${orientation}"]`).click();
+    const box = document.getElementById('pdf-links');
+    if (box.checked !== links) box.click();
+    const orientationShown = !document.getElementById('pdf-orientation-row').hidden;
+    return new Promise((resolve) => {
+      const real = ITK.ui.saveBlob;
+      ITK.ui.saveBlob = async (blob) => {
+        ITK.ui.saveBlob = real;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let text = '';
+        for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+        resolve({ text, hint, orientationShown });
+        return { cancelled: true };
+      };
+      document.getElementById('pdf-save').click();
+    });
+  }, options);
+  const boxes = (text) => [...text.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const annots = (text) => [...text.matchAll(/\/Rect \[([\d. -]+)\] \/Border \[0 0 0\] \/A << \/Type \/Action \/S \/URI \/URI \((.*?)\) >>/g)]
+    .map((m) => ({ rect: m[1].split(' ').map(Number), url: m[2] }));
+
+  // A4 portrait: the capture as wide as the paper; both visible web links, and only those.
+  const a4 = await pdfWith({ paper: 'a4', orientation: 'portrait', links: true });
+  assert.match(a4.hint, /2/);
+  assert.ok(a4.orientationShown);
+  assert.ok(boxes(a4.text).every(([w, h]) => w === 595.28 && h === 841.89));
+  const found = annots(a4.text);
+  assert.deepEqual(found.map((a) => a.url).sort(), ['https://example.com/one', 'https://example.com/two?a=\\(b\\)']);
+  // "one": 100 CSS px from the left, 200 wide, 120 from the top of the first page.
+  const scale = 595.28 / width;
+  const one = found.find((a) => a.url.endsWith('one')).rect;
+  assert.ok(Math.abs(one[0] - 100 * dpr * scale) < 1.5 && Math.abs(one[2] - 300 * dpr * scale) < 1.5, JSON.stringify(one));
+  assert.ok(Math.abs(one[3] - (841.89 - 120 * dpr * scale)) < 1.5, JSON.stringify(one));
+
+  // Letter landscape, no links.
+  const letter = await pdfWith({ paper: 'letter', orientation: 'landscape', links: false });
+  assert.ok(boxes(letter.text).every(([w, h]) => w === 792 && h === 612));
+  assert.equal(annots(letter.text).length, 0);
+  assert.equal(Number(letter.text.match(/\/Count (\d+)/)[1]), Math.ceil((2400 * dpr) / Math.floor(612 / (792 / width))));
+
+  // The whole image: one page, the capture at its size on screen (96 px = 72 pt).
+  const whole = await pdfWith({ paper: 'image', links: true });
+  assert.equal(whole.orientationShown, false);
+  assert.deepEqual(boxes(whole.text), [[+(width / dpr * 0.75).toFixed(2), +(2400 * 0.75).toFixed(2)]]);
+  assert.equal(annots(whole.text).length, 2);
+  // The choices are remembered.
+  assert.equal((await sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings)).pdfPaper, 'image');
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, pdfPaper: 'a4', pdfLandscape: false, pdfLinks: true } }); });
   await viewer.close();
   await page.close();
 });

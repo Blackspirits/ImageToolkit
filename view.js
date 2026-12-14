@@ -23,6 +23,7 @@ const view = {
   width: 0,      // device pixels (of the first part; all parts share it)
   height: 0,     // device pixels, all parts together
   whole: false,  // the whole capture in the window (an overview) instead of at the page's size
+  capture: null, // { links, sizes, pixelRatio } recorded with the screenshot (for the PDF)
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initControls();
 
   const source = await handoff.get(view.params.get('key')).catch(() => null);
+  view.capture = await handoff.getMeta(view.params.get('key')).catch(() => null);
   try {
     if (!source) throw new Error('none');
     const list = Array.isArray(source) ? source : [source];
@@ -98,7 +100,7 @@ function initControls() {
   $('shots').addEventListener('click', () => { if (!$('btn-zoom').disabled) setWhole(!view.whole); });
   $('btn-save').addEventListener('click', () => withBusy($('btn-save'), save));
   $('btn-copy').addEventListener('click', () => withBusy($('btn-copy'), copy));
-  $('btn-pdf').addEventListener('click', () => withBusy($('btn-pdf'), savePdf));
+  initPdfPanel();
   $('btn-print').addEventListener('click', () => { if (view.width) print(); });
   // Same tab, same image: the editor takes over (and the image stays tied to this tab).
   $('btn-crop').addEventListener('click', () => openEditor(false));
@@ -109,6 +111,7 @@ function initControls() {
     const key = e.key.toLowerCase();
     if (mod && key === 's') { e.preventDefault(); $('btn-save').click(); return; }
     if (mod && key === 'p') { e.preventDefault(); $('btn-print').click(); return; }
+    if ($('pdf-panel').matches(':popover-open')) return; // its own keys (Esc closes it)
     if (mod && key === 'c' && !getSelection().toString()) { e.preventDefault(); $('btn-copy').click(); }
   });
 }
@@ -229,10 +232,82 @@ async function save() {
   }
 }
 
+// ---------- PDF options ----------
+// The PDF button opens a small panel: paper (A4, Letter or the whole image), orientation and
+// clickable links; the choices are remembered.
+function initPdfPanel() {
+  const panel = $('pdf-panel'), button = $('btn-pdf');
+  const s = view.settings;
+  ui.setRadio($('pdf-paper'), ['a4', 'letter', 'image'].includes(s.pdfPaper) ? s.pdfPaper : 'a4');
+  ui.setRadio($('pdf-orientation'), s.pdfLandscape ? 'landscape' : 'portrait');
+  $('pdf-links').checked = s.pdfLinks !== false;
+  const sync = () => { $('pdf-orientation-row').hidden = pdfOptions().paper === 'image'; };
+  ui.initRadioGroup($('pdf-paper'), () => { sync(); rememberPdf(); });
+  ui.initRadioGroup($('pdf-orientation'), rememberPdf);
+  $('pdf-links').addEventListener('change', rememberPdf);
+  sync();
+
+  button.addEventListener('click', () => {
+    if (!view.width) return;
+    panel.togglePopover();
+  });
+  panel.addEventListener('beforetoggle', (e) => {
+    if (e.newState !== 'open') return;
+    // Under the button, kept inside the window (the toolbar wraps on narrow windows).
+    const r = button.getBoundingClientRect();
+    panel.style.top = `${Math.round(r.bottom + 8)}px`;
+    const width = Math.min(300, innerWidth - 24);
+    const left = document.dir === 'rtl' ? r.left : r.right - width;
+    panel.style.left = `${Math.round(Math.max(12, Math.min(innerWidth - width - 12, left)))}px`;
+    const count = usablePdfLinks().length;
+    $('pdf-links-hint').textContent = count ? t('pdfLinksCount', [String(count)]) : t('pdfLinksNone');
+    $('pdf-links').disabled = !count;
+  });
+  panel.addEventListener('toggle', (e) => {
+    const open = e.newState === 'open';
+    button.setAttribute('aria-expanded', String(open));
+    if (open) panel.querySelector('.seg.active')?.focus();
+    else if (panel.contains(document.activeElement) || document.activeElement === document.body) button.focus();
+  });
+  $('pdf-save').addEventListener('click', () => withBusy($('pdf-save'), async () => {
+    panel.hidePopover();
+    await withBusy(button, savePdf);
+  }));
+}
+
+function pdfOptions() {
+  const value = (id) => $(id).querySelector('.seg.active')?.dataset.value;
+  return { paper: value('pdf-paper') || 'a4', landscape: value('pdf-orientation') === 'landscape', links: $('pdf-links').checked };
+}
+
+function rememberPdf() {
+  const { paper, landscape, links } = pdfOptions();
+  Object.assign(view.settings, { pdfPaper: paper, pdfLandscape: landscape, pdfLinks: links });
+  chrome.storage.sync.get('settings')
+    .then(({ settings }) => chrome.storage.sync.set({ settings: { ...(settings || {}), pdfPaper: paper, pdfLandscape: landscape, pdfLinks: links } }))
+    .catch(() => {});
+}
+
+// Links recorded with the capture, for the parts still the size they were taken at (a part
+// cropped in the editor since has lost them; annotations keep the size and the links).
+function usablePdfLinks() {
+  const capture = view.capture;
+  if (!capture || !Array.isArray(capture.links) || !Array.isArray(capture.sizes)) return [];
+  const same = view.images.map((img, i) => {
+    const [w, h] = capture.sizes[i] || [];
+    return Math.abs(img.naturalWidth - w) <= 2 && Math.abs(img.naturalHeight - h) <= 2;
+  });
+  return capture.links.filter((l) => same[l.part]);
+}
+
 async function savePdf() {
   if (!view.width) return;
   try {
-    const blob = await ITK.pdf.fromImages(view.parts);
+    const { paper, landscape, links } = pdfOptions();
+    const blob = await ITK.pdf.fromImages(view.parts, {
+      paper, landscape, links: links ? usablePdfLinks() : [],
+      pixelRatio: view.capture?.pixelRatio > 0 ? view.capture.pixelRatio : devicePixelRatio,
+    });
     const res = await ui.saveBlob(blob, withExtension(fileName('png'), '.pdf'), view.settings.saveAs !== false);
     if (res.cancelled) return;
     toast(`${t('notifSavedAs', ['PDF'])} · ${ITK.formatBytes(blob.size)}`);

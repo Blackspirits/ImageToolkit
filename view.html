@@ -40,7 +40,7 @@
           <button class="seg" data-value="png" role="radio">PNG</button><button class="seg" data-value="jpeg" role="radio">JPG</button><button class="seg" data-value="webp" role="radio">WebP</button>
         </div>
         <button id="btn-copy" class="btn btn-ghost" data-i18n-title="copyImage" title="Copy image"><svg class="i i-sm"><use href="#i-copy"/></svg><span data-i18n="copyClipboard">Copy</span></button>
-        <button id="btn-pdf" class="btn btn-ghost" data-i18n-title="savePdf" title="Save as PDF"><svg class="i i-sm"><use href="#i-file"/></svg><span>PDF</span></button>
+        <button id="btn-pdf" class="btn btn-ghost" data-i18n-title="savePdf" title="Save as PDF" aria-haspopup="dialog" aria-expanded="false" aria-controls="pdf-panel"><svg class="i i-sm"><use href="#i-file"/></svg><span>PDF</span></button>
         <button id="btn-print" class="btn btn-ghost icon-only" data-i18n-title="print" data-i18n-aria="print" title="Print" aria-label="Print"><svg class="i i-sm"><use href="#i-print"/></svg></button>
         <button id="btn-save" class="btn btn-primary"><svg class="i i-sm"><use href="#i-download"/></svg><span data-i18n="saveImage">Save image</span></button>
       </div>
@@ -50,6 +50,26 @@
       <div id="stage-status" class="stage-status"><div class="spinner"></div><span data-i18n="loadingImageInfo">Loading image info...</span></div>
       <div id="shots" class="shots" hidden></div>
     </main>
+    <div id="pdf-panel" class="pdf-panel" popover role="dialog" aria-labelledby="pdf-panel-title">
+      <h2 id="pdf-panel-title" data-i18n="savePdf">Save as PDF</h2>
+      <div class="pdf-row">
+        <span class="pdf-label" id="pdf-paper-label" data-i18n="pdfPaper">Paper</span>
+        <div class="segmented segmented-block" id="pdf-paper" role="radiogroup" aria-labelledby="pdf-paper-label">
+          <button class="seg" data-value="a4" role="radio">A4</button><button class="seg" data-value="letter" role="radio" data-i18n="pdfLetter">Letter</button><button class="seg" data-value="image" role="radio" data-i18n="pdfWholeImage">Whole image</button>
+        </div>
+      </div>
+      <div class="pdf-row" id="pdf-orientation-row">
+        <span class="pdf-label" id="pdf-orientation-label" data-i18n="pdfOrientation">Orientation</span>
+        <div class="segmented segmented-block" id="pdf-orientation" role="radiogroup" aria-labelledby="pdf-orientation-label">
+          <button class="seg" data-value="portrait" role="radio" data-i18n="pdfPortrait">Portrait</button><button class="seg" data-value="landscape" role="radio" data-i18n="pdfLandscape">Landscape</button>
+        </div>
+      </div>
+      <label class="pdf-switch-row">
+        <span><span data-i18n="pdfLinks">Clickable links</span><small id="pdf-links-hint" class="pdf-hint"></small></span>
+        <span class="switch"><input type="checkbox" id="pdf-links"><span></span></span>
+      </label>
+      <button id="pdf-save" class="btn btn-primary btn-block"><svg class="i i-sm"><use href="#i-download"/></svg><span data-i18n="pdfSave">Save PDF</span></button>
+    </div>
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
   </div>
 

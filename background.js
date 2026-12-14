@@ -31,6 +31,9 @@ const DEFAULT_SETTINGS = {
   filenameTemplate: '{name}',
   convertOnDl: 'none',
   zipDefault: false,
+  pdfPaper: 'a4',         // 'a4' | 'letter' | 'image' (the whole image, one tall page per part)
+  pdfLandscape: false,
+  pdfLinks: true,         // the page's links stay clickable in the PDF
 };
 
 // ---------- Settings ----------
@@ -967,7 +970,11 @@ async function captureSelection(tab, message, frameId = 0) {
     const { dataUrl: cropped } = await offscreenRequest({ action: 'offscreen-crop', dataUrl, rect: crop }, 15000);
     if (!cropped || !cropped.startsWith('data:image/')) throw new Error('Crop failed');
     if (copy) return { success: true, dataUrl: cropped };
-    await openViewer(cropped, { site: hostOf(tab.url), title: tab.title || '', opener: tab });
+    const width = Math.round(crop.width), height = Math.round(crop.height);
+    const links = placeLinks((await linksOnScreen(tab.id)).links, {
+      originX: rect.x - scrollX, originY: rect.y - scrollY, scale: px, width, height,
+    });
+    await openViewer(cropped, { site: hostOf(tab.url), title: tab.title || '', opener: tab }, { links, pixelRatio: px, width, height });
     return { success: true };
   } catch (err) {
     await loadSettingsAndLocale();
@@ -993,7 +1000,15 @@ async function captureVisible(tabId, delaySeconds = 0) {
     watch = watchTab(tabId, tab.windowId);
     const dataUrl = await captureTab(tab.windowId);
     if (watch.changed || !(await isFrontTab(tabId, tab.windowId)) || watch.changed) throw tabChanged();
-    await openViewer(dataUrl, { site: hostOf(tab.url), title: tab.title || '', opener: tab });
+    // The page's links, for a PDF with clickable links (none on pages scripts cannot reach).
+    const seen = await linksOnScreen(tabId);
+    let capture = null;
+    const size = seen.innerWidth ? await offscreenRequest({ action: 'image-size', dataUrl }, 15000).catch(() => null) : null;
+    if (size?.width) {
+      const px = size.width / seen.innerWidth;
+      capture = { links: placeLinks(seen.links, { originX: 0, originY: 0, scale: px, width: size.width, height: size.height }), pixelRatio: px, width: size.width, height: size.height };
+    }
+    await openViewer(dataUrl, { site: hostOf(tab.url), title: tab.title || '', opener: tab }, capture);
     return { success: true };
   } catch (err) {
     await loadSettingsAndLocale();
@@ -1081,6 +1096,8 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     const startY = region ? Math.max(0, region.y) : 0;
     const first = await shoot(startY, Boolean(region));
     if (!first) return { cancelled: true };
+    // The page's links where they stand now, for a PDF with clickable links.
+    const rawLinks = (await run(pageLinks).catch(() => null))?.links || [];
     const size = await offscreenRequest({ action: 'image-size', dataUrl: first.dataUrl }, 15000);
     const px = size.width / page.innerWidth;                         // device pixels per CSS pixel
     // Not rounded: a screen a fraction of a pixel short never reaches the end of the page.
@@ -1156,6 +1173,10 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
 
     const { key, parts } = await offscreenRequest({ action: 'fullpage-end', session, height: usedHeight }, 60000);
     session = null;
+    const links = placeLinks(rawLinks, {
+      originX: page.left + left, originY: top, scale: px * scale, width, height: usedHeight, partHeight,
+    });
+    await handoff.setMeta(key, captureMeta(links, px * scale, width, usedHeight, partHeight)).catch(() => {});
     await run(fullPageRestore).catch(() => {});
     prepared = false;
     if (copy) {
@@ -1325,6 +1346,34 @@ function fullPageRestore() {
   window.__imagetoolkitFullPageRestore?.();
 }
 
+// Runs inside the page: every visible web or mail link, one rectangle per line it spans, in CSS
+// pixels of the viewport — or, during a full-page capture, of what is being scrolled (the page,
+// or the scrolling area captured on its own: then only the links inside it).
+function pageLinks() {
+  const state = window.__imagetoolkitFullPage;
+  const box = state?.box || null;
+  let dy = 0;
+  if (box) {
+    const r = box.getBoundingClientRect();
+    dy = box.scrollTop - (r.top + box.clientTop);
+  } else if (state) {
+    dy = scrollY;
+  }
+  const out = [];
+  for (const a of document.querySelectorAll('a[href]')) {
+    if (out.length >= 5000) break;
+    const url = a.href;
+    if (typeof url !== 'string' || !/^(https?:|mailto:)/i.test(url) || url.length > 2000) continue;
+    if (box && !box.contains(a)) continue;
+    if (a.checkVisibility && !a.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    for (const r of a.getClientRects()) {
+      if (r.width < 2 || r.height < 2) continue;
+      out.push({ x: r.left, y: r.top + dy, w: r.width, h: r.height, url });
+    }
+  }
+  return { links: out, innerWidth };
+}
+
 // ---------- Editor and capture viewer ----------
 // Both open in a tab next to the page they came from. The handed-off image (a screenshot can be
 // private) lives as long as that tab shows one of these two pages, reloads and viewer → editor
@@ -1342,9 +1391,51 @@ async function openEditor(imageUrl, meta) {
 
 // Screenshots first open in the viewer: the whole capture at full width, ready to save or copy,
 // with Crop and Annotate one click away.
-async function openViewer(imageUrl, meta) {
+// capture (optional): { links, pixelRatio, width, height } of the screenshot, for the viewer's PDF.
+async function openViewer(imageUrl, meta, capture = null) {
   if (!imageUrl) return;
-  await openHandoffPage('view.html', await handoff.put(imageUrl, { maxAge: handoff.EDITOR_MAX_AGE_MS }), { ...meta, capture: true });
+  const key = await handoff.put(imageUrl, { maxAge: handoff.EDITOR_MAX_AGE_MS });
+  if (capture) await handoff.setMeta(key, captureMeta(capture.links, capture.pixelRatio, capture.width, capture.height)).catch(() => {});
+  await openHandoffPage('view.html', key, { ...meta, capture: true });
+}
+
+// What the viewer needs to put links in a PDF: where they are on each part, the size each part
+// had (an image cropped in the editor since no longer matches, and loses its links), and the
+// capture's pixels per CSS pixel (the "whole image" PDF prints it at its size on screen).
+function captureMeta(links, pixelRatio, width, height, partHeight = height) {
+  const sizes = [];
+  for (let y = 0; y < height; y += partHeight) sizes.push([width, Math.min(partHeight, height - y)]);
+  return { links, sizes, pixelRatio };
+}
+
+// Links seen in the page, in CSS pixels, placed on the captured image: (originX, originY) is the
+// CSS point at the image's top left, `scale` image pixels per CSS pixel; an image in parts of
+// `partHeight` rows gets each link on the part(s) it falls on.
+const MAX_CAPTURE_LINKS = 5000;
+function placeLinks(raw, { originX, originY, scale, width, height, partHeight = height }) {
+  const out = [];
+  if (!Array.isArray(raw) || !(scale > 0) || !(partHeight >= 1)) return out;
+  for (const l of raw) {
+    if (out.length >= MAX_CAPTURE_LINKS) break;
+    const url = typeof l?.url === 'string' ? l.url : '';
+    if (url.length > 2000 || !/^(https?:|mailto:)/i.test(url)) continue;
+    if (![l.x, l.y, l.w, l.h].every(Number.isFinite)) continue;
+    const x = Math.max(0, Math.round((l.x - originX) * scale)), right = Math.min(width, Math.round((l.x + l.w - originX) * scale));
+    const y = Math.max(0, Math.round((l.y - originY) * scale)), bottom = Math.min(height, Math.round((l.y + l.h - originY) * scale));
+    if (right - x < 2 || bottom - y < 2) continue;
+    for (let part = Math.floor(y / partHeight); part * partHeight < bottom; part++) {
+      const top = Math.max(y, part * partHeight), end = Math.min(bottom, (part + 1) * partHeight);
+      if (end - top >= 1) out.push({ part, x, y: top - part * partHeight, w: right - x, h: end - top, url });
+    }
+  }
+  return out;
+}
+
+// The links of the page on screen right now (top document), in viewport CSS pixels.
+async function linksOnScreen(tabId) {
+  const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: pageLinks }).catch(() => []);
+  const value = result?.result;
+  return { links: Array.isArray(value?.links) ? value.links : [], innerWidth: Number(value?.innerWidth) || 0 };
 }
 
 async function openHandoffPage(page, key, meta = {}) {
