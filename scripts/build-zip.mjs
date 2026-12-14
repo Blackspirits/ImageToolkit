@@ -10,7 +10,7 @@ const JSZip = require('../lib/jszip.min.js');
 
 const RUNTIME = [
   'manifest.json',
-  'background.js', 'content.js', 'capture.js', 'pick.js',
+  'background.js', 'content.js', 'capture.js', 'pick.js', 'hook.js',
   'offscreen.html', 'offscreen.js',
   'popup.html', 'popup.css', 'popup.js',
   'resize.html', 'resize.css', 'resize.js',

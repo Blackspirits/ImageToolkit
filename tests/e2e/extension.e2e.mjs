@@ -2729,6 +2729,35 @@ test('element capture: the element under the pointer, a larger one with the whee
   await page.close();
 });
 
+// A picture under a transparent layer, a CSS background, and plain text.
+FIXTURES['covered.html'] = Buffer.from('<!doctype html><title>covered</title><style>body{margin:0;font:16px sans-serif}'
+  + '.post{position:absolute;left:20px;top:20px;width:200px;height:150px}.post img{width:100%;height:100%}.post i{position:absolute;inset:0}'
+  + '.hero{position:absolute;left:260px;top:20px;width:200px;height:150px;background:url(wide.png) center/cover}p{position:absolute;left:20px;top:300px}</style><body>'
+  + '<div class="post"><img src="photo.png" alt=""><i></i></div><div class="hero"></div><p>Just text</p></body>');
+
+test('context menu: the image under the pointer is found under a transparent layer and in a CSS background', async () => {
+  const page = await ctx.newPage();
+  await page.goto(base + 'covered.html');
+  await page.bringToFront();
+  const tab = await sw.evaluate((u) => chrome.tabs.query({ url: u }).then((t) => t[0]), base + 'covered.html');
+  const at = async (x, y) => {
+    await page.mouse.click(x, y, { button: 'right' });
+    return sw.evaluate((t) => imageAtPointer(t, 0), tab);
+  };
+  assert.equal(await at(100, 80), base + 'photo.png');   // covered by an empty <i>
+  assert.equal(await at(350, 80), base + 'wide.png');    // a background
+  assert.equal(await at(40, 305), null);                 // text: nothing
+  // Choosing "Save as PNG" there saves the picture under the layer.
+  await page.mouse.click(100, 80, { button: 'right' });
+  const saved = await sw.evaluate(async (t) => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...settings, saveAs: false, showNotification: false, filenamePattern: 'original', subfolder: '' } });
+    return onMenuClick({ menuItemId: 'save-as-png', frameId: 0, pageUrl: t.url }, t);
+  }, tab);
+  assert.equal(saved.filename, 'photo.png', JSON.stringify(saved));
+  await page.close();
+});
+
 test('shortcuts: open the panel and every capture can have one; About lists those set and links to change them', async () => {
   const commands = await sw.evaluate(() => chrome.commands.getAll());
   assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel']);

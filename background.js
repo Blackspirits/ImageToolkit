@@ -56,7 +56,9 @@ async function buildContextMenus() {
   await chrome.contextMenus.removeAll();
 
   const add = (props) => chrome.contextMenus.create(props, () => void chrome.runtime.lastError);
-  const image = { contexts: ['image'] };
+  // Also where Chrome sees no image (a picture under a transparent layer, a CSS background):
+  // the image under the pointer is then looked up when an item is chosen.
+  const image = { contexts: ['image', 'page', 'link', 'frame'] };
 
   add({ id: 'imagetoolkit-parent', title: t('menuParent'), ...image });
   const formats = await ITK.encodableFormats();
@@ -170,7 +172,9 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 // ---------- Context Menu Click Handler ----------
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+chrome.contextMenus.onClicked.addListener((info, tab) => { onMenuClick(info, tab); });
+
+async function onMenuClick(info, tab) {
   const settings = await loadSettingsAndLocale();
   const id = String(info.menuItemId);
 
@@ -179,7 +183,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (id === 'action-capture-visible') { captureVisible(tab?.id).catch(() => {}); return; }
   if (id === 'action-capture-full') { captureFullPage(tab?.id).catch(() => {}); return; }
 
-  const imageUrl = info.srcUrl;
+  const imageUrl = (info.mediaType === 'image' && info.srcUrl) || await imageAtPointer(tab, info.frameId);
   if (!imageUrl) {
     notify(t('errorNoImage'), { error: true });
     return;
@@ -200,8 +204,42 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     instructions = { format: 'jpeg', resizeWidth: 1080 };
   }
 
-  await processAndSave(imageUrl, { ...instructions, pageHost, pageTitle: tab?.title || '' }, settings);
-});
+  return processAndSave(imageUrl, { ...instructions, pageHost, pageTitle: tab?.title || '' }, settings);
+}
+
+// The image under the point the frame was right-clicked at (hook.js), through layers above it.
+async function imageAtPointer(tab, frameId = 0) {
+  if (!Number.isInteger(tab?.id)) return null;
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [Number.isInteger(frameId) ? frameId : 0] }, func: imageUnderPointer,
+    });
+    const url = result?.result;
+    return typeof url === 'string' && ITK.isFetchableImageSrc(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// Runs in the page (isolated world, next to hook.js). Self-contained.
+function imageUnderPointer() {
+  const point = globalThis.__imagetoolkitPointer;
+  if (!point || Date.now() - point.at > 5 * 60 * 1000) return null;
+  const absolute = (url) => { try { return new URL(url, document.baseURI).href; } catch { return null; } };
+  const cssUrl = (value) => { const m = /url\(\s*(['"]?)(.*?)\1\s*\)/.exec(value || ''); return m ? absolute(m[2]) : null; };
+  // Every element at that point, from the top layer down: the first picture found wins.
+  for (const el of document.elementsFromPoint(point.x, point.y)) {
+    if (el instanceof HTMLImageElement && (el.currentSrc || el.src)) return el.currentSrc || el.src;
+    if (el instanceof SVGImageElement && el.href?.baseVal) return absolute(el.href.baseVal);
+    if (el instanceof HTMLVideoElement && el.poster) return el.poster;
+    if (el instanceof HTMLInputElement && el.type === 'image' && el.src) return el.src;
+    for (const pseudo of [null, '::before', '::after']) {
+      const url = cssUrl(getComputedStyle(el, pseudo).backgroundImage);
+      if (url) return url;
+    }
+  }
+  return null;
+}
 
 chrome.commands.onCommand.addListener((command, tab) => {
   // Opening a panel must happen in the shortcut's own turn (a user action), before any await.
