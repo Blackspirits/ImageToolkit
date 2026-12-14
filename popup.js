@@ -31,6 +31,7 @@ const state = {
   selected: new Set(),
   lastClickedSrc: '',
   hideDups: false,
+  relevantOnly: false, // hide logos, icons, avatars, ads and the like (ITK.junkReason)
   layout: '2col',
   sort: 'pixels',
   previewSrc: '',
@@ -341,6 +342,12 @@ function initImages() {
   $('btn-retry').addEventListener('click', () => scan());
   $('new-images-banner').addEventListener('click', () => scan({ keepSelection: true }));
 
+  setRelevantOnly(!!ui.relevantOnly, false);
+  $('btn-relevant').addEventListener('click', () => {
+    setRelevantOnly(!state.relevantOnly);
+    applyFilters();
+  });
+
   $('btn-hide-dupes').addEventListener('click', () => {
     state.hideDups = !state.hideDups;
     $('btn-hide-dupes').setAttribute('aria-pressed', String(state.hideDups));
@@ -374,7 +381,15 @@ function resetFilters() {
   $('atleast-row').hidden = true;
   state.hideDups = false;
   $('btn-hide-dupes').setAttribute('aria-pressed', 'false');
+  setRelevantOnly(false);
   applyFilters();
+}
+
+// "Only relevant images": hides logos, icons, avatars, ads, spacers and the like. Remembered.
+function setRelevantOnly(on, persist = true) {
+  state.relevantOnly = on;
+  $('btn-relevant').setAttribute('aria-pressed', String(on));
+  if (persist) writeUiState({ relevantOnly: on });
 }
 
 function setLayout(layout, persist = true) {
@@ -504,6 +519,7 @@ function setImages(list, error) {
     const item = {
       src: img.src,
       alt: img.alt || '',
+      hint: typeof img.hint === 'string' ? img.hint.slice(0, 12) : '',
       width: img.width || 0,
       height: img.height || 0,
       fileSize: img.fileSize || 0,
@@ -558,6 +574,7 @@ function updateDerived(img) {
     if (w >= 1.2 * h) img.shape = 'wide';
     else if (h >= 1.2 * w) img.shape = 'tall';
   }
+  img.junk = ITK.junkReason(img);
 }
 
 function populateDomains() {
@@ -617,6 +634,7 @@ function matchesFilters(img) {
   const query = $('filter-url').value.trim().toLowerCase();
 
   if (state.hideDups && img.isDuplicate) return false;
+  if (state.relevantOnly && img.junk) return false;
   if (type !== 'all') {
     if (type === 'other' ? ITK.KNOWN_TYPES.includes(img.type) : img.type !== type) return false;
   }
@@ -640,7 +658,16 @@ function matchesFilters(img) {
   return true;
 }
 
+// How many images the "only relevant" switch hides (sizes found later can change it).
+function updateJunkCount() {
+  const n = state.images.filter((i) => i.junk).length;
+  $('junk-count').textContent = String(n);
+  $('btn-relevant').title = t('titleRelevantOnly', [String(n)]);
+  $('btn-relevant').setAttribute('aria-label', t('titleRelevantOnly', [String(n)]));
+}
+
 function applyFilters({ animate = false } = {}) {
+  updateJunkCount();
   state.filtered = state.images.filter(matchesFilters);
   if (state.sort === 'pixels') state.filtered.sort((a, b) => b.pixels - a.pixels || a.index - b.index);
   else state.filtered.sort((a, b) => a.index - b.index);

@@ -1034,5 +1034,15 @@
   "pdfSave": {
     "message": "PDF opslaan",
     "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Alleen relevante afbeeldingen: verbergt logo's, pictogrammen, avatars en advertenties ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
   }
 }

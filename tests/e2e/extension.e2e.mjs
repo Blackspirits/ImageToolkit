@@ -2775,3 +2775,50 @@ test('capture viewer: printing shows the capture alone, as wide as the paper', a
   assert.equal(printed.width, printed.page);
   await viewer.close();
 });
+
+// A page as a reader sees it: two photos among a logo, an avatar, an ad, a social icon and a spacer.
+FIXTURES['photos/sunset.png'] = png(900, 600, [240, 120, 40, 255]);
+FIXTURES['photos/harbour.png'] = png(800, 800, [40, 120, 240, 255]);
+FIXTURES['assets/logo.png'] = png(180, 48, [20, 20, 20, 255]);
+FIXTURES['u/42.png'] = png(160, 160, [200, 200, 200, 255]);
+FIXTURES['b/300x250.png'] = png(300, 250, [255, 255, 0, 255]);
+FIXTURES['icons/share-facebook.png'] = png(32, 32, [0, 0, 255, 255]);
+FIXTURES['spacer.png'] = png(1, 1, [0, 0, 0, 0]);
+FIXTURES['relevant.html'] = Buffer.from('<!doctype html><title>relevant</title><body>'
+  + '<header class="site-header"><a class="site-logo" href="/"><img src="assets/logo.png" alt="Site"></a></header>'
+  + '<article><img src="photos/sunset.png" alt="Sunset"><p>Text</p><img src="photos/harbour.png" alt="Harbour">'
+  + '<div class="byline"><img class="author-avatar" src="u/42.png" width="40" height="40" alt=""></div></article>'
+  + '<aside><div class="ad-slot"><img src="b/300x250.png" alt=""></div>'
+  + '<a href="https://facebook.com/share"><img src="icons/share-facebook.png" alt="Share"></a>'
+  + '<img src="spacer.png" width="1" height="1" alt=""></aside></body>');
+
+test('only relevant images: logos, avatars, ads, social icons and spacers hidden; the photos stay', async () => {
+  const page = await ctx.newPage();
+  await page.goto(base + 'relevant.html');
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  const tabId = await tabIdOf(base + 'relevant.html');
+  const { images } = await send({ action: 'collectImages', tabId });
+  const hint = (name) => images.find((i) => i.src.endsWith(name))?.hint;
+  assert.equal(hint('assets/logo.png'), 'logo');
+  assert.equal(hint('u/42.png'), 'avatar');
+  assert.equal(hint('b/300x250.png'), 'ad');
+  assert.equal(hint('photos/sunset.png'), '');
+
+  await freshPanel();
+  await ui.evaluate((list) => { setRelevantOnly(false, false); setImages(list); }, images);
+  const shown = () => ui.evaluate(() => [...document.querySelectorAll('#image-grid .gcard')].map((c) => c.dataset.src.split('/').slice(-2).join('/')).sort());
+  assert.equal((await shown()).length, images.length);
+  await ui.click('#btn-relevant');
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'true');
+  assert.deepEqual(await shown(), ['photos/harbour.png', 'photos/sunset.png']);
+  assert.equal(await ui.textContent('#junk-count'), String(images.length - 2));
+  // Remembered with the panel; Reset filters turns it off.
+  await freshPanel();
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'true');
+  await ui.evaluate((list) => setImages(list), images);
+  assert.deepEqual(await shown(), ['photos/harbour.png', 'photos/sunset.png']);
+  await ui.evaluate(() => resetFilters());
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'false');
+  assert.equal((await shown()).length, images.length);
+  await page.close();
+});

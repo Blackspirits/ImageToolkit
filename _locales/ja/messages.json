@@ -1033,5 +1033,15 @@
   "pdfSave": {
     "message": "PDFを保存",
     "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "関連する画像のみ: ロゴ、アイコン、アバター、広告を非表示 ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
   }
 }

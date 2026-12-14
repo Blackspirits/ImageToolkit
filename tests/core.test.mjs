@@ -308,3 +308,25 @@ test('templates: a screenshot or inline image takes {domain} from its page, neve
   const remote = core.buildFilename('https://cdn.test/a/photo.jpg', { filenamePattern: 'template', filenameTemplate: '{domain}/{name}', pageHost: 'example.org', format: 'jpeg' });
   assert.equal(remote, 'cdn.test/photo.jpg');
 });
+
+test('junkReason: page furniture out, photos in (and size can redeem a suspicious name)', () => {
+  const r = (src, width = 0, height = 0, extra = {}) => core.junkReason({ src, width, height, alt: '', hint: '', ...extra });
+  assert.equal(r('https://cdn.test/photos/sunset.jpg', 1200, 800), '');
+  assert.equal(r('https://cdn.test/photos/sunset.jpg'), '', 'unknown size: kept');
+  assert.equal(r('https://cdn.test/news/facebook-ceo-portrait.jpg', 1600, 900), '');
+  assert.equal(r('https://cdn.test/cards/iconic-photo.jpg'), '', 'a word inside another word is not a match');
+  assert.equal(r('https://cdn.test/assets/logo.svg', 180, 40), 'icon');
+  assert.equal(r('https://cdn.test/assets/logo-hero.jpg', 2400, 1200), '', 'large enough to be more than a logo');
+  assert.equal(r('https://ad.doubleclick.net/x/y.gif', 300, 250), 'ad');
+  assert.equal(r('https://cdn.test/x.jpg', 300, 250, { hint: 'ad' }), 'ad');
+  assert.equal(r('https://cdn.test/t/pixel.gif?id=1'), 'tracking');
+  assert.equal(r('https://cdn.test/img/avatar/u1.jpg'), 'icon');
+  assert.equal(r('https://cdn.test/u/1.jpg', 200, 200, { hint: 'avatar' }), 'avatar');
+  assert.equal(r('https://cdn.test/u/1.jpg', 800, 800, { hint: 'avatar' }), '');
+  assert.equal(r('https://cdn.test/p.jpg', 96, 96), 'small');
+  assert.equal(r('https://cdn.test/p.jpg', 0, 0, { hint: 'tiny' }), 'small');
+  assert.equal(r('https://cdn.test/divider.png', 1200, 4), 'strip');
+  assert.equal(r('https://cdn.test/favicon.ico'), 'icon');
+  assert.equal(r('https://cdn.test/og.jpg', 0, 0, { alt: 'meta' }), '', "the page's own preview picture");
+  assert.equal(r('data:image/svg+xml;base64,AAAA', 24, 24), 'small');
+});

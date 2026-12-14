@@ -1035,5 +1035,15 @@
   "pdfSave": {
     "message": "PDF speichern",
     "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Nur relevante Bilder: blendet Logos, Symbole, Avatare und Werbung aus ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
   }
 }

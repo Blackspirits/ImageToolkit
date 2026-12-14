@@ -64,6 +64,29 @@
     return { dataUrl: 'data:image/svg+xml;base64,' + btoa(binary), ...size };
   }
 
+  // ---------- Context (for "only relevant images") ----------
+  // What surrounds an image says what it is: an ad slot, an avatar, a logo or icon, or an image
+  // shown much smaller than a photo would be. A word in the id or class, not the whole page.
+  const AD_RE = /(^|[\s_-])(ad|ads|adv|advert|advertisement|advertising|sponsor|sponsored|adslot|adunit|dfp|adsbygoogle|taboola|outbrain)([\s_-]|$)/i;
+  const AVATAR_RE = /avatar|profile[-_]?(pic|photo|image)|userpic|user[-_]?image|gravatar/i;
+  const LOGO_RE = /(^|[\s_-])(logo|emoji|emoticon|icon|badge|favicon)([\s_-]|$)/i;
+  function hintOf(node) {
+    try {
+      let el = node;
+      for (let depth = 0; el && el !== document.body && depth < 6; depth++, el = el.parentElement) {
+        const cls = el.getAttribute?.('class') || '';
+        const words = `${el.id || ''} ${cls}`;
+        if (AD_RE.test(words)) return 'ad';
+        if (depth < 3 && AVATAR_RE.test(words)) return 'avatar';
+        if (depth < 2 && LOGO_RE.test(words)) return 'logo';
+      }
+      const r = node.getBoundingClientRect();
+      const shown = Math.max(r.width, r.height);
+      if (shown > 0 && shown < 48) return 'tiny';
+    } catch {}
+    return '';
+  }
+
   // ---------- Collection ----------
   // Everything travels back as one message, so the payload is bounded: one inline image
   // may take SCAN_MAX_ITEM_CHARS and all entries together SCAN_MAX_TOTAL_CHARS.
@@ -92,7 +115,7 @@
       return true;
     }
 
-    function addImage(rawSrc, width, height, rawAlt) {
+    function addImage(rawSrc, width, height, rawAlt, hint = '') {
       if (!rawSrc) return;
       let src = String(rawSrc).trim();
       const alt = String(rawAlt || '').slice(0, 300);
@@ -102,14 +125,14 @@
         if (seen.has(src)) return;
         seen.add(src);
         if (!fits(src, alt)) return;
-        results.push({ src, width: width || 0, height: height || 0, alt, fileSize: Math.round((src.length - src.indexOf(',') - 1) * 0.75) });
+        results.push({ src, width: width || 0, height: height || 0, alt, hint, fileSize: Math.round((src.length - src.indexOf(',') - 1) * 0.75) });
         return;
       }
       try { src = new URL(src, document.baseURI).href; } catch { return; }
       if (!isAllowedImageSrc(src) || seen.has(src)) return;
       seen.add(src);
       if (!fits(src, alt)) return;
-      results.push({ src, width: width || 0, height: height || 0, alt, fileSize: sizeMap.get(src) || 0 });
+      results.push({ src, width: width || 0, height: height || 0, alt, hint, fileSize: sizeMap.get(src) || 0 });
     }
 
     function addImgElement(node) {
@@ -119,13 +142,14 @@
         w = node.width || parseInt(node.getAttribute('width'), 10) || 0;
         h = node.height || parseInt(node.getAttribute('height'), 10) || 0;
       }
-      addImage(node.currentSrc || node.src, w, h, node.alt);
-      if (node.srcset) parseSrcset(node.srcset).forEach((url) => addImage(url, 0, 0, node.alt));
+      const hint = hintOf(node);
+      addImage(node.currentSrc || node.src, w, h, node.alt, hint);
+      if (node.srcset) parseSrcset(node.srcset).forEach((url) => addImage(url, 0, 0, node.alt, hint));
       for (const attr of LAZY_ATTRS) {
         const value = node.getAttribute(attr);
         if (!value) continue;
-        if (attr.includes('srcset')) parseSrcset(value).forEach((url) => addImage(url, 0, 0, node.alt));
-        else addImage(value, 0, 0, node.alt);
+        if (attr.includes('srcset')) parseSrcset(value).forEach((url) => addImage(url, 0, 0, node.alt, hint));
+        else addImage(value, 0, 0, node.alt, hint);
       }
     }
 
@@ -134,7 +158,7 @@
       try {
         const svg = svgToDataUrl(node);
         if (svg?.tooLarge) { truncated = true; return; }
-        if (svg) addImage(svg.dataUrl, svg.width, svg.height, node.getAttribute('aria-label') || '');
+        if (svg) addImage(svg.dataUrl, svg.width, svg.height, node.getAttribute('aria-label') || '', hintOf(node));
       } catch {}
     }
 
@@ -143,13 +167,17 @@
       if (!el.getClientRects().length) return;
       const inline = el.style?.backgroundImage;
       if (inline && inline !== 'none') {
-        extractBgUrls(inline).forEach((url) => addImage(url, 0, 0, ''));
+        const hint = hintOf(el);
+        extractBgUrls(inline).forEach((url) => addImage(url, 0, 0, '', hint));
         return;
       }
       if (el.offsetWidth < 10 || el.offsetHeight < 10) return;
       try {
         const computed = getComputedStyle(el).backgroundImage;
-        if (computed && computed !== 'none') extractBgUrls(computed).forEach((url) => addImage(url, 0, 0, ''));
+        if (computed && computed !== 'none') {
+          const hint = hintOf(el);
+          extractBgUrls(computed).forEach((url) => addImage(url, 0, 0, '', hint));
+        }
       } catch {}
     }
 
