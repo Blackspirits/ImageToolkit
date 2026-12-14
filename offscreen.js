@@ -21,6 +21,7 @@ const OFFSCREEN_HANDLERS = {
   'fullpage-begin': async (message) => fullPageBegin(message),
   'fullpage-draw': (message) => fullPageDraw(message),
   'fullpage-end': (message) => fullPageEnd(message),
+  'history-save': (message) => historySave(message),
   'fullpage-cancel': async (message) => { dropFullPage(message.session); return { success: true }; },
   'offscreen-revoke': async (message) => { revokeObjectUrl(message.url); return { success: true }; },
 };
@@ -309,6 +310,47 @@ async function fullPageEnd({ session, height }) {
   if (!entry.parts.length) throw new Error('Nothing was captured');
   const value = entry.parts.length === 1 ? entry.parts[0] : entry.parts;
   return { key: await ITK.handoff.put(value, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS }), parts: entry.parts.length };
+}
+
+// ---------- Capture history ----------
+// A copy of the capture a viewer tab was opened with (its handoff entry), with a small preview
+// of its top, kept in the history store.
+const THUMB_WIDTH = 240, THUMB_MAX_HEIGHT = 180;
+async function historySave({ key, site = '', title = '' }) {
+  const value = await ITK.handoff.get(key);
+  if (!value) throw new Error('Capture not found');
+  const meta = await ITK.handoff.getMeta(key).catch(() => null);
+  const list = Array.isArray(value) ? value : [value];
+  const parts = await Promise.all(list.map(async (item) => (item instanceof Blob ? item : (await fetch(item)).blob())));
+  const first = await createImageBitmap(parts[0]);
+  const width = first.width;
+  const sizes = Array.isArray(meta?.sizes) && meta.sizes.length === parts.length ? meta.sizes : null;
+  let height = first.height;
+  if (parts.length > 1) {
+    height = 0;
+    for (let i = 0; i < parts.length; i++) {
+      if (sizes) { height += sizes[i][1]; continue; }
+      const bitmap = i ? await createImageBitmap(parts[i]) : first;
+      height += bitmap.height;
+      if (i) bitmap.close();
+    }
+  }
+  // The top of the capture, at most 4:3 tall.
+  const scale = Math.min(1, THUMB_WIDTH / first.width);
+  const w = Math.max(1, Math.round(first.width * scale));
+  const h = Math.max(1, Math.min(THUMB_MAX_HEIGHT, Math.round(first.height * scale)));
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(first, 0, 0, first.width, h / scale, 0, 0, w, h);
+  first.close();
+  const thumb = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+  const id = await ITK.history.add({
+    site: String(site).slice(0, 253), title: String(title).slice(0, 200), width, height,
+    size: parts.reduce((sum, blob) => sum + blob.size, 0), parts, thumb, meta: meta || null,
+  });
+  return { id };
 }
 
 // ---------- Large downloads ----------

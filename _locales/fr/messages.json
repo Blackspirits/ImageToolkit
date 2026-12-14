@@ -1094,5 +1094,37 @@
   "changeShortcuts": {
     "message": "Modifier les raccourcis",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "Captures récentes",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "Vos captures apparaissent ici, pour les rouvrir après avoir fermé leur onglet.",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "Effacer",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "Cliquez à nouveau pour tout supprimer",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "Supprimer de l'historique",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "Cette capture n'est plus disponible",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "Conserver les captures récentes",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "Les 30 dernières, pendant 30 jours, uniquement sur cet ordinateur. Le désactiver les supprime.",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   }
 }

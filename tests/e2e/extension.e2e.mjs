@@ -2773,6 +2773,71 @@ test('shortcuts: open the panel and every capture can have one; About lists thos
   await ui.click('#tab-btn-images');
 });
 
+test('capture history: each capture is kept with a preview, opens again after its tab closed, and can be deleted', async () => {
+  await sw.evaluate(async () => { await ITK.history.clear(); const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, keepHistory: true } }); });
+  const page = await screenPage('elements.html');
+  await page.bringToFront();
+  const tabId = await tabIdOf(base + 'elements.html');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  let known = new Set(ctx.pages());
+  await send({ action: 'captureVisible', tabId });
+  let viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  const shown = await viewer.textContent('#info-text');
+  const entry = await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l[0] && { site: l[0].site, title: l[0].title, w: l[0].width, h: l[0].height, parts: l[0].parts.length, thumb: l[0].thumb?.type })));
+  assert.deepEqual(entry, { site: new URL(base).hostname, title: 'elements', w: 800 * dpr, h: 600 * dpr, parts: 1, thumb: 'image/jpeg' });
+  assert.equal(shown, `${entry.w} × ${entry.h} px`);
+  await viewer.close();
+  await page.close();
+
+  // The panel lists it; a click opens it again in a viewer tab, the same size.
+  await freshPanel();
+  await ui.click('#tab-btn-tools');
+  await ui.waitForSelector('#history-list .hist');
+  assert.equal(await ui.isVisible('#history-empty'), false);
+  assert.match(await ui.textContent('#history-list .hist-site'), /127\.0\.0\.1|localhost/);
+  known = new Set(ctx.pages());
+  await ui.evaluate(() => { window.close = () => { window.__closed = true; }; }); // the popup closes itself; the test needs it
+  await ui.click('#history-list .hist-open');
+  viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  assert.equal(await viewer.textContent('#info-text'), shown);
+  await viewer.close();
+  assert.equal(await ui.evaluate(() => window.__closed), true);
+  // Opening it again did not add a copy.
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 1);
+
+  // Deleting one; Clear asks for a second click; turning the setting off deletes everything.
+  await sw.evaluate(async () => { const [e] = await ITK.history.list(); await ITK.history.add({ ...e }); await ITK.history.add({ ...e }); });
+  await ui.evaluate(() => renderHistory());
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 3));
+  await ui.locator('#history-list .hist').first().hover();
+  await ui.click('#history-list .hist-del');
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 2));
+  await ui.click('#btn-history-clear');
+  assert.equal(await ui.textContent('#btn-history-clear'), await ui.evaluate(() => t('historyClearConfirm')));
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 2);
+  await ui.click('#btn-history-clear');
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 0));
+  assert.equal(await ui.isVisible('#history-empty'), true);
+  await sw.evaluate(() => ITK.history.add({ site: 'x', title: 'x', width: 1, height: 1, size: 1, parts: [new Blob(['x'])], thumb: null, meta: null }));
+  await ui.click('#tab-btn-settings');
+  await ui.uncheck('#setting-keep-history');
+  await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l.length === 0)));
+  // Off: new captures are not kept.
+  const off = await screenPage('elements.html');
+  known = new Set(ctx.pages());
+  await send({ action: 'captureVisible', tabId: await tabIdOf(base + 'elements.html') });
+  viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 0);
+  await viewer.close();
+  await off.close();
+  await ui.check('#setting-keep-history');
+  await ui.click('#tab-btn-images');
+});
+
 test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
   const page = await areaPage();

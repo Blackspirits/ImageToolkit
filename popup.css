@@ -246,6 +246,20 @@ body.sidepanel .app{height:100vh}
 .row-stack{flex-direction:column;align-items:stretch;gap:8px}
 .row-stack .row-label>span{font-size:12.5px;font-weight:550}
 .chip-set{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ---------- Capture history ---------- */
+#history-card .card-title .btn{height:26px}
+.history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hist{position:relative;min-width:0}
+.hist-open{display:flex;flex-direction:column;width:100%;padding:0;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line);background:var(--bg-sunken);text-align:start;transition:border-color .15s}
+.hist-open:hover,.hist-open:focus-visible{border-color:var(--accent-line)}
+.hist-open img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;background:var(--bg-sunken)}
+.hist-meta{display:flex;flex-direction:column;gap:1px;padding:6px 8px;min-width:0}
+.hist-site{font-size:12px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-when{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-del{position:absolute;top:4px;inset-inline-end:4px;width:26px;height:26px;border-radius:50%;background:var(--bg-elev);border:1px solid var(--line-strong);opacity:0;transition:opacity .15s}
+.hist:hover .hist-del,.hist-del:focus-visible{opacity:1}
+@media (hover:none){.hist-del{opacity:1}}
 .chip-set .chip{height:26px;padding:0 10px}
 .template-head{display:flex;flex-direction:column;gap:1px}
 .template-head label{font-size:12.5px;font-weight:550}

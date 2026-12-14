@@ -1094,5 +1094,37 @@
   "changeShortcuts": {
     "message": "變更快速鍵",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "最近的擷取畫面",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "你的擷取畫面會顯示在這裡，關閉分頁後仍可再次開啟。",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "清除",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "再次點擊以全部刪除",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "從歷史紀錄刪除",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "此擷取畫面已無法使用",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "保留最近的擷取畫面",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "最近 30 張，保留 30 天，僅存於此電腦。關閉後會刪除。",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   }
 }

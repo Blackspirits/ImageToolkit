@@ -1094,5 +1094,37 @@
   "changeShortcuts": {
     "message": "단축키 변경",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "최근 캡처",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "스크린샷이 여기에 표시되어 탭을 닫은 뒤에도 다시 열 수 있습니다.",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "지우기",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "다시 클릭하면 모두 삭제",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "기록에서 삭제",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "이 캡처는 더 이상 사용할 수 없습니다",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "최근 캡처 보관",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "최근 30개를 30일 동안 이 컴퓨터에만 보관합니다. 끄면 삭제됩니다.",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   }
 }

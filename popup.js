@@ -139,6 +139,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initImages();
   initTools();
   initSettings();
+  initHistory();
   initPresetSettings();
   initPreview();
   initSupport();
@@ -160,6 +161,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function onRuntimeMessage(msg) {
+  if (msg?.action === 'historyChanged') { renderHistory(); return; }
   if (msg?.action === 'autoScrollProgressUpdate' && msg.tabId === state.autoScrollTab && state.autoScrolling) {
     setAutoScrollUI(true, msg.pct);
     return;
@@ -1510,6 +1512,67 @@ function initPaste() {
   });
 }
 
+// ============================================================
+// Capture history (kept on this computer: lib/history.js)
+// ============================================================
+let historyUrls = [];
+async function renderHistory() {
+  const list = $('history-list');
+  const entries = state.settings.keepHistory === false ? [] : await ITK.history.list().catch(() => []);
+  historyUrls.forEach((url) => URL.revokeObjectURL(url));
+  historyUrls = [];
+  const lang = document.documentElement.lang || undefined;
+  const when = (time) => { try { return new Date(time).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }); } catch { return new Date(time).toLocaleString(); } };
+  list.replaceChildren(...entries.map((entry) => {
+    const src = entry.thumb instanceof Blob ? URL.createObjectURL(entry.thumb) : '';
+    if (src) historyUrls.push(src);
+    const name = entry.site || entry.title || t('viewerTitle');
+    const size = `${entry.width} × ${entry.height}`;
+    return el('div', { class: 'hist', role: 'listitem', 'data-id': entry.id }, [
+      el('button', { class: 'hist-open', title: [entry.title, size, ITK.formatBytes(entry.size)].filter(Boolean).join(' · '), onclick: () => reopenCapture(entry.id) }, [
+        el('img', { src, alt: '', loading: 'lazy', decoding: 'async' }),
+        el('span', { class: 'hist-meta' }, [el('span', { class: 'hist-site', text: name }), el('span', { class: 'hist-when', text: `${when(entry.created)} · ${size}` })]),
+      ]),
+      el('button', { class: 'icon-btn hist-del', title: t('historyDelete'), 'aria-label': `${t('historyDelete')}: ${name}`, onclick: async () => {
+        await ITK.history.remove(entry.id).catch(() => {});
+        renderHistory();
+      } }, icon('x')),
+    ]);
+  }));
+  $('history-empty').hidden = entries.length > 0;
+  $('btn-history-clear').hidden = entries.length === 0;
+}
+
+async function reopenCapture(id) {
+  const res = await send({ action: 'openFromHistory', id, tabId: state.tabId }).catch((err) => ({ error: err.message }));
+  if (res?.error) { toast(t('historyGone'), 'error'); renderHistory(); return; }
+  if (VIEW_MODE === 'popup') window.close();
+}
+
+function initHistory() {
+  // Clearing everything takes a second click, within a few seconds.
+  let armed = null;
+  $('btn-history-clear').addEventListener('click', async () => {
+    const button = $('btn-history-clear');
+    if (!armed) {
+      button.textContent = t('historyClearConfirm');
+      armed = setTimeout(() => { armed = null; button.textContent = t('historyClear'); }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = null;
+    button.textContent = t('historyClear');
+    await ITK.history.clear().catch(() => {});
+    renderHistory();
+  });
+  $('setting-keep-history').addEventListener('change', async () => {
+    state.settings.keepHistory = $('setting-keep-history').checked;
+    if (!state.settings.keepHistory) await ITK.history.clear().catch(() => {});
+    renderHistory();
+  });
+  renderHistory();
+}
+
 function initTools() {
   const dropZone = $('drop-zone'), fileInput = $('file-input'), urlInput = $('tool-url-input');
 
@@ -1770,6 +1833,7 @@ function initSettings() {
   bind('setting-resize-behavior', 'resizeBehavior', ...asValue('crop'));
   bind('setting-open-sidepanel', 'openAsSidePanel', ...asChecked);
   bind('setting-show-notif', 'showNotification', ...asChecked);
+  bind('setting-keep-history', 'keepHistory', ...asChecked);
   bind('setting-google-lens', 'enableGoogleLens', ...asChecked);
   initSearchEngines();
   bind('setting-save-as', 'saveAs', ...asChecked);

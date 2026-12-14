@@ -1095,5 +1095,37 @@
   "changeShortcuts": {
     "message": "Sneltoetsen wijzigen",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "Recente schermafbeeldingen",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "Je schermafbeeldingen verschijnen hier, zodat je ze na het sluiten van hun tabblad opnieuw kunt openen.",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "Wissen",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "Klik nogmaals om alles te verwijderen",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "Uit geschiedenis verwijderen",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "Deze schermafbeelding is niet meer beschikbaar",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "Recente schermafbeeldingen bewaren",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "De laatste 30, 30 dagen lang, alleen op deze computer. Uitschakelen verwijdert ze.",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   }
 }

@@ -5,7 +5,7 @@
 
 'use strict';
 
-importScripts('lib/core.js', 'lib/i18n.js', 'lib/handoff.js');
+importScripts('lib/core.js', 'lib/i18n.js', 'lib/handoff.js', 'lib/history.js');
 
 const { i18n, handoff } = ITK;
 const t = i18n.t;
@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS = {
   jpgBackground: '#FFFFFF',
   resizeBehavior: 'crop',
   showNotification: true,
+  keepHistory: true,
   theme: 'auto',
   locale: 'auto',
   openAsSidePanel: true,
@@ -317,6 +318,7 @@ const handlers = {
 
   startCapture: (msg) => startCapture(msg.tabId, msg.delay),
   captureElement: (msg) => startCapture(msg.tabId, msg.delay, 'pick.js'),
+  openFromHistory: async (msg) => openFromHistory(msg.id, Number.isInteger(msg.tabId) ? await chrome.tabs.get(msg.tabId).catch(() => null) : null),
   captureVisible: (msg) => captureVisible(msg.tabId, msg.delay),
   captureFullPage: (msg) => captureFullPage(msg.tabId),
   // Esc in the panel (where the focus is after clicking its button) stops a full-page capture.
@@ -1577,6 +1579,25 @@ async function openHandoffPage(page, key, meta = {}) {
   tab ??= await chrome.tabs.create({ url, active: true }); // e.g. the opener sits in a popup window
   if (tab?.id != null) await chrome.storage.session.set({ [handoffTabName(tab.id)]: key }).catch(() => {});
   if (tab?.windowId != null) chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+  // A new capture (not one reopened from the history) is kept in the history, if wanted.
+  if (meta.capture && !meta.fromHistory) rememberCapture(key, meta).catch(() => {});
+}
+
+async function rememberCapture(key, meta) {
+  const settings = await getSettings();
+  if (settings.keepHistory === false) return;
+  await offscreenRequest({ action: 'history-save', key, site: meta.site || '', title: meta.title || '' }, 60000);
+  chrome.runtime.sendMessage({ action: 'historyChanged' }).catch(() => {});
+}
+
+// A capture of the history, opened again in the viewer (with its links, for the PDF).
+async function openFromHistory(id, opener) {
+  const entry = await ITK.history.get(id);
+  if (!entry?.parts?.length) return { error: 'notFound' };
+  const key = await handoff.put(entry.parts.length === 1 ? entry.parts[0] : entry.parts, { maxAge: handoff.EDITOR_MAX_AGE_MS });
+  if (entry.meta) await handoff.setMeta(key, entry.meta).catch(() => {});
+  await openHandoffPage('view.html', key, { site: entry.site, title: entry.title, capture: true, fromHistory: true, opener });
+  return { success: true };
 }
 
 async function forgetTabHandoff(tabId) {
