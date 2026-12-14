@@ -21,14 +21,27 @@ html,body{height:100%;overflow:hidden}
 /* ---------- Stage ---------- */
 /* The capture fills the width and scrolls down, like the page it came from. */
 .stage{flex:1;min-height:0;overflow:auto;position:relative;padding:24px;background:var(--bg-sunken);outline:none}
-.shot{display:block;margin:0 auto;border-radius:6px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.25)}
-.shot{height:auto}
-.shot.zoomable{cursor:zoom-out}
-.shot.zoomable.whole{cursor:zoom-in}
+.shots{display:flex;flex-direction:column;align-items:center}
+.shots[hidden]{display:none}
+.shot{display:block;height:auto;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.25)}
+.shot:first-child{border-radius:6px 6px 0 0}
+.shot:last-child{border-radius:0 0 6px 6px}
+.shot:only-child{border-radius:6px}
+.shots.zoomable{cursor:zoom-out}
+.shots.zoomable.whole{cursor:zoom-in}
+.btn.icon-only{padding:0 10px}
 .stage-status{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text-2);font-weight:600;font-size:13px}
 .stage-status[hidden]{display:none}
 .stage-status.error{color:var(--danger)}
 .spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--line-strong);border-top-color:var(--accent);animation:spin .8s linear infinite}
+
+/* Print: the capture alone, as wide as the paper; the browser carries it over the pages. */
+@media print{
+  html,body,.app{height:auto;overflow:visible;background:#fff}
+  .topbar,.toasts,.stage-status{display:none!important}
+  .stage{overflow:visible;padding:0;background:#fff}
+  .shot{width:100%!important;box-shadow:none;border-radius:0}
+}
 
 @media (max-width:760px){
   .topbar-actions .btn span{display:none}

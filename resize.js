@@ -66,7 +66,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     once.delete('annotate');
     history.replaceState(history.state, '', `?${once}`);
   }
-  const source = await handoff.get(key).catch(() => null);
+  let source = await handoff.get(key).catch(() => null);
+  // A capture in parts: the viewer sends the one that was on screen.
+  if (Array.isArray(source)) {
+    editor.part = Math.min(source.length - 1, Math.max(0, Number(params.get('part')) || 0));
+    source = source[editor.part];
+  }
   if (!source) { showStatus(t('errorNoImage'), true); return; }
   // After an annotation the stored image is the edited Blob: the page address it came from
   // stays in the URL, so the file name is still the image's own after a reload.
@@ -234,7 +239,7 @@ async function annotate() {
   if (!blob) return;
   // The marks belong to this tab's image from now on: a reload, and the capture viewer this
   // editor came from, show them too.
-  editor.stored = handoff.update(editor.key, blob).catch(() => {});
+  editor.stored = storeImage(blob).catch(() => {});
   if (/^https?:/i.test(editor.source) && editor.source.length <= 2000) {
     const keep = new URLSearchParams(location.search);
     keep.set('src', editor.source);
@@ -252,6 +257,15 @@ async function annotate() {
     $('info-text').textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
   }, { once: true });
   editor.cropper.replace(url);
+}
+
+// The annotated image replaces the tab's stored one (or its part, in a capture in parts).
+async function storeImage(blob) {
+  if (!Number.isInteger(editor.part)) return handoff.update(editor.key, blob);
+  const parts = await handoff.get(editor.key);
+  if (!Array.isArray(parts)) return false;
+  parts[editor.part] = blob;
+  return handoff.update(editor.key, parts);
 }
 
 // ---------- Controls ----------

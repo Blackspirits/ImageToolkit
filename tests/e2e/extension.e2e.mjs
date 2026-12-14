@@ -440,6 +440,8 @@ test('area capture crops the selection and opens it in the viewer', async () => 
   await page.mouse.down();
   await page.mouse.move(300, 250, { steps: 5 });
   await page.mouse.up();
+  // The area waits to be adjusted; Capture takes it.
+  await page.click('#imagetoolkit-capture-overlay button[data-act="capture"]');
   const editor = await waitFor(() => ctx.pages().find((p) => p.url().includes('view.html') && p !== page), 10000);
   await editor.waitForSelector('#app[data-ready="true"]', { timeout: 10000 });
   const info = await waitFor(() => editor.textContent('#info-text'));
@@ -2421,4 +2423,260 @@ test('editor: an annotated web image keeps its own file name after a reload', as
   assert.match(name.split('/').pop(), /^wide[._]/);
   await editor.close();
   await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, saveAs: true } }); });
+});
+
+test('annotate: ellipse, line, pen and numbered steps draw where they are placed', async () => {
+  const dataUrl = await ui.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 400;
+    const x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 800, 400);
+    return c.toDataURL('image/png');
+  });
+  const known = new Set(ctx.pages());
+  await sw.evaluate((url) => openEditor(url), dataUrl);
+  const editor = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('resize.html')));
+  await editor.setViewportSize({ width: 1300, height: 900 });
+  await editor.waitForSelector('.cropper-container', { timeout: 10000 });
+  await editor.click('#btn-annotate');
+  await editor.waitForSelector('.annot-layer');
+  await editor.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const at = async (x, y) => { const b = await editor.locator('.annot-overlay').boundingBox(); return [b.x + (x / 800) * b.width, b.y + (y / 400) * b.height]; };
+  const pick = async (tool) => { await editor.click(`.annot-tool[data-tool="${tool}"]`); await editor.waitForSelector(`.annot-tool[data-tool="${tool}"].active`); };
+  const drag = async (points) => {
+    await editor.mouse.move(...await at(...points[0])); await editor.mouse.down();
+    for (const p of points.slice(1)) await editor.mouse.move(...await at(...p), { steps: 3 });
+    await editor.mouse.up();
+  };
+  const pixel = (x, y) => editor.evaluate(([x, y]) => [...document.querySelector('.annot-canvas').getContext('2d', { willReadFrequently: true }).getImageData(x, y, 1, 1).data.slice(0, 3)], [x, y]);
+  const marked = async (x, y) => { const [r, g, b] = await pixel(x, y); return r + g + b < 700; };
+  await editor.click('.annot-color[data-color="#ef4444"]');
+
+  await pick('ellipse');
+  await drag([[40, 40], [240, 160]]);
+  assert.equal(await marked(140, 41), true, 'the ellipse touches the top of its box');
+  assert.equal(await marked(140, 100), false, 'and is hollow');
+  await pick('line');
+  await drag([[300, 50], [500, 50]]);
+  assert.equal(await marked(400, 50), true, 'the line');
+  await pick('pen');
+  await drag([[300, 200], [350, 260], [420, 210], [480, 280]]);
+  assert.equal(await marked(350, 260), true, 'the pen follows the pointer');
+  await pick('step');
+  await editor.mouse.click(...await at(600, 100));
+  await editor.mouse.click(...await at(700, 300));
+  assert.deepEqual(await pixel(592, 100), [239, 68, 68], 'a red disc where the step was placed');
+  assert.equal(await marked(692, 300), true, 'the second step');
+  // Undo takes off the last step only.
+  await editor.keyboard.press('Control+z');
+  assert.equal(await marked(692, 300), false);
+  assert.equal(await marked(592, 100), true);
+  // Shortcuts pick the new tools too.
+  for (const [key, tool] of [['e', 'ellipse'], ['l', 'line'], ['d', 'pen'], ['n', 'step']]) {
+    await editor.keyboard.press(key);
+    await editor.waitForSelector(`.annot-tool[data-tool="${tool}"].active`);
+  }
+  await editor.close();
+});
+
+// A tall page of 20 coloured bands (200 px each): every row of a capture tells where it came from.
+const BAND_COLOURS = Array.from({ length: 20 }, (_, b) => [(b * 53) % 256, (b * 97 + 40) % 256, (b * 31 + 80) % 256]);
+FIXTURES['bands.html'] = Buffer.from('<!doctype html><title>bands</title><style>body{margin:0}div{height:200px}</style><body>'
+  + BAND_COLOURS.map((c) => `<div style="background:rgb(${c.join(',')})"></div>`).join('') + '</body>');
+
+async function areaPage() {
+  const page = await screenPage('bands.html');
+  await page.bringToFront();
+  const tabId = await tabIdOf(base + 'bands.html');
+  assert.deepEqual(await send({ action: 'startCapture', tabId }), { success: true });
+  await page.waitForSelector('#imagetoolkit-capture-overlay');
+  await page.bringToFront();
+  return page;
+}
+
+// The band of each row down the middle of the capture shown in the viewer.
+async function viewerBands(viewer) {
+  return viewer.evaluate((colours) => {
+    const img = document.querySelector('#shots img') || document.getElementById('shot');
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const d = x.getImageData(Math.floor(c.width / 2), 0, 1, c.height).data;
+    const runs = [];
+    for (let r = 0; r < c.height; r++) {
+      let best = -1, dist = 1e9;
+      colours.forEach((col, b) => { const k = Math.abs(col[0] - d[r * 4]) + Math.abs(col[1] - d[r * 4 + 1]) + Math.abs(col[2] - d[r * 4 + 2]); if (k < dist) { dist = k; best = b; } });
+      if (dist > 12) continue;
+      const last = runs.at(-1);
+      if (last && last.b === best) last.n++; else runs.push({ b: best, n: 1 });
+    }
+    return { w: c.width, h: c.height, runs };
+  }, BAND_COLOURS);
+}
+
+test('area capture: the area is held by the page — scrolling while drawing extends it, its top stays put', async () => {
+  const page = await areaPage();
+  const known = new Set(ctx.pages());
+  // Start inside band 0 (at 100 px), scroll down 1500 px while drawing, release at window y 300.
+  await page.mouse.move(150, 100);
+  await page.mouse.down();
+  await page.mouse.move(200, 300, { steps: 3 });
+  await page.mouse.wheel(0, 1500);
+  await waitFor(() => page.evaluate(() => scrollY >= 1400));
+  await page.mouse.move(250, 300, { steps: 3 });
+  await page.mouse.up();
+  const sel = await page.evaluate(() => { const b = document.querySelector('#imagetoolkit-capture-overlay > div'); const r = b.getBoundingClientRect(); return { top: r.top + scrollY, h: r.height }; });
+  assert.ok(Math.abs(sel.top - 100) <= 2, `top stays where it was drawn: ${sel.top}`);
+  assert.ok(sel.h > 1500, `the area grew with the scroll: ${sel.h}`);
+  await page.click('#imagetoolkit-capture-overlay button[data-act="capture"]');
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]', { timeout: 20000 });
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const { h, runs } = await viewerBands(viewer);
+  assert.ok(Math.abs(h - Math.round(sel.h * dpr)) <= 2 * dpr, `as tall as the area: ${h} vs ${sel.h * dpr}`);
+  // From band 0 (its lower half) to band 8, each once and in order: no gap, no repeat.
+  assert.deepEqual(runs.map((r) => r.b), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+  for (const r of runs.slice(1, -1)) assert.ok(Math.abs(r.n - 200 * dpr) <= 2, `band ${r.b}: ${r.n} rows`);
+  await viewer.close();
+  await page.close();
+});
+
+test('area capture: handles resize the area, a tiny drag is not an area, Esc cancels', async () => {
+  const page = await areaPage();
+  const known = new Set(ctx.pages());
+  // A 4 px drag is no area: the hint comes back and nothing is captured.
+  await page.mouse.move(100, 100); await page.mouse.down(); await page.mouse.move(104, 103); await page.mouse.up();
+  assert.equal(await page.isVisible('#imagetoolkit-capture-overlay button[data-act="capture"]'), false);
+  await page.mouse.move(100, 100); await page.mouse.down(); await page.mouse.move(300, 200, { steps: 4 }); await page.mouse.up();
+  // Pull the bottom-right handle 100 px further each way.
+  const handle = await page.locator('#imagetoolkit-capture-overlay [data-dir="se"]').boundingBox();
+  await page.mouse.move(handle.x + 5, handle.y + 5); await page.mouse.down();
+  await page.mouse.move(handle.x + 105, handle.y + 105, { steps: 4 }); await page.mouse.up();
+  assert.equal(await page.textContent('#imagetoolkit-capture-overlay > div:nth-child(2)'), '300 × 200');
+  await page.keyboard.press('Enter'); // Enter captures, like the button
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 10000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  assert.equal(await viewer.textContent('#info-text'), `${300 * dpr} × ${200 * dpr} px`);
+  await viewer.close();
+  // Esc leaves without capturing.
+  await send({ action: 'startCapture', tabId: await tabIdOf(base + 'bands.html') });
+  await page.waitForSelector('#imagetoolkit-capture-overlay');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#imagetoolkit-capture-overlay', { state: 'detached' });
+  await page.close();
+});
+
+test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
+  const page = await areaPage();
+  const known = new Set(ctx.pages());
+  await page.mouse.move(50, 50); await page.mouse.down(); await page.mouse.move(250, 150, { steps: 4 }); await page.mouse.up();
+  await page.click('#imagetoolkit-capture-overlay button[data-act="copy"]');
+  const size = await waitFor(() => page.evaluate(async () => {
+    try {
+      const [item] = await navigator.clipboard.read();
+      const blob = await item.getType('image/png');
+      const bmp = await createImageBitmap(blob);
+      return `${bmp.width}x${bmp.height}`;
+    } catch { return null; }
+  }), 10000);
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  assert.equal(size, `${200 * dpr}x${100 * dpr}`);
+  await new Promise((r) => setTimeout(r, 400));
+  assert.equal(ctx.pages().some((p) => !known.has(p) && p.url().includes('view.html')), false);
+  await page.close();
+});
+
+// 40 bands of 1000 px: 40 000 px, more than one image may hold (16 384 device px).
+const LONG_COLOURS = Array.from({ length: 40 }, (_, b) => [(b * 61) % 256, (b * 113 + 30) % 256, (b * 37 + 90) % 256]);
+FIXTURES['long.html'] = Buffer.from('<!doctype html><title>long</title><style>body{margin:0}div{height:1000px}</style><body>'
+  + LONG_COLOURS.map((c) => `<div style="background:rgb(${c.join(',')})"></div>`).join('') + '</body>');
+
+test('full-page capture of a very long page: split into parts at full resolution, nothing cut or repeated', async () => {
+  const page = await screenPage('long.html', 800, 900);
+  await page.bringToFront();
+  const known = new Set(ctx.pages());
+  const res = await send({ action: 'captureFullPage', tabId: await tabIdOf(base + 'long.html') });
+  assert.equal(res.success, true, JSON.stringify(res));
+  assert.equal(res.truncated, false);
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  assert.equal(res.parts, Math.ceil((40000 * dpr) / 16384));
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 10000);
+  await viewer.setViewportSize({ width: 1100, height: 800 });
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  // Every band once, in order, across the parts; each part as wide as the page, at full scale.
+  const seen = await viewer.evaluate((colours) => {
+    const runs = [];
+    const sizes = [];
+    for (const img of document.querySelectorAll('#shots img')) {
+      sizes.push([img.naturalWidth, img.naturalHeight]);
+      const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+      const d = x.getImageData(Math.floor(c.width / 2), 0, 1, c.height).data;
+      for (let r = 0; r < c.height; r++) {
+        let best = -1, dist = 1e9;
+        colours.forEach((col, b) => { const k = Math.abs(col[0] - d[r * 4]) + Math.abs(col[1] - d[r * 4 + 1]) + Math.abs(col[2] - d[r * 4 + 2]); if (k < dist) { dist = k; best = b; } });
+        if (dist > 12) continue;
+        const last = runs.at(-1);
+        if (last && last.b === best) last.n++; else runs.push({ b: best, n: 1 });
+      }
+    }
+    return { runs, sizes };
+  }, LONG_COLOURS);
+  assert.equal(seen.sizes.length, res.parts);
+  assert.equal(seen.sizes.reduce((s, [, h]) => s + h, 0), 40000 * dpr, 'the whole page, not scaled down');
+  assert.ok(seen.sizes.every(([w]) => w === seen.sizes[0][0]));
+  assert.deepEqual(seen.runs.map((r) => r.b), LONG_COLOURS.map((_, b) => b));
+  assert.match(await viewer.textContent('#parts-text'), new RegExp(String(res.parts)));
+
+  // Save: one ZIP with every part. PDF: the parts cut into A4 pages. The names and files the
+  // viewer hands over are read before they reach the downloads.
+  const handed = (button) => viewer.evaluate((id) => new Promise((resolve) => {
+    const real = ITK.ui.saveBlob;
+    ITK.ui.saveBlob = async (blob, filename) => {
+      ITK.ui.saveBlob = real;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let text = '';
+      for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+      resolve({ filename, type: blob.type, size: blob.size, text: id === 'btn-pdf' ? text : text.slice(0, 4) });
+      return { cancelled: true };
+    };
+    document.getElementById(id).click();
+  }), button);
+  const zip = await handed('btn-save');
+  assert.match(zip.filename, /\.zip$/);
+  assert.equal(zip.text.slice(0, 2), 'PK');
+  const pdf = await handed('btn-pdf');
+  assert.match(pdf.filename, /\.pdf$/);
+  assert.ok(pdf.text.startsWith('%PDF-1.4') && pdf.text.trimEnd().endsWith('%%EOF'));
+  const pages = seen.sizes.reduce((n, [w, h]) => n + Math.ceil(h / Math.round(w * 841.89 / 595.28)), 0);
+  assert.equal(Number(pdf.text.match(/\/Count (\d+)/)[1]), pages);
+  // Every cross-reference points at its object.
+  const xref = Number(pdf.text.match(/startxref\n(\d+)/)[1]);
+  const entries = pdf.text.slice(xref).split('\n').slice(3, 3 + 2 + 3 * pages);
+  entries.forEach((line, i) => assert.ok(pdf.text.startsWith(`${i + 1} 0 obj`, Number(line.slice(0, 10))), `object ${i + 1}`));
+
+  // Crop works on the part on screen: the last one, scrolled to.
+  await viewer.evaluate(() => { const s = document.getElementById('stage'); s.scrollTop = s.scrollHeight; });
+  await viewer.click('#btn-crop');
+  await viewer.waitForSelector('.cropper-container', { timeout: 10000 });
+  const last = seen.sizes.at(-1);
+  assert.equal(await viewer.textContent('#info-text'), `${last[0]} × ${last[1]} px`);
+  await viewer.close();
+  await page.close();
+});
+
+test('capture viewer: printing shows the capture alone, as wide as the paper', async () => {
+  const dataUrl = await ui.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; return c.toDataURL('image/png'); });
+  const known = new Set(ctx.pages());
+  await sw.evaluate((url) => openViewer(url, {}), dataUrl);
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')));
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  await viewer.emulateMedia({ media: 'print' });
+  const printed = await viewer.evaluate(() => ({
+    bar: getComputedStyle(document.querySelector('.topbar')).display,
+    width: Math.round(document.getElementById('shot').getBoundingClientRect().width),
+    page: Math.round(document.getElementById('stage').getBoundingClientRect().width),
+  }));
+  assert.equal(printed.bar, 'none');
+  assert.equal(printed.width, printed.page);
+  await viewer.close();
 });

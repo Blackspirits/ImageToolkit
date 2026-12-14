@@ -450,7 +450,7 @@
     "message": "Flip vertical"
   },
   "captureHint": {
-    "message": "Draw a rectangle to capture · Esc to cancel"
+    "message": "Drag to select an area · scroll to go further · Esc to cancel"
   },
   "settingGoogleLens": {
     "message": "Google Lens search"
@@ -935,5 +935,57 @@
   "supportRate": {
     "message": "Rate it on the Chrome Web Store",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "Ellipse",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "Line",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "Pen",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "Numbered step",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "Capture",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "Save as PDF",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "Print",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "$COUNT$ parts",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "part $N$ of $TOTAL$",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

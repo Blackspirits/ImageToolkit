@@ -450,7 +450,7 @@
     "message": "垂直反転"
   },
   "captureHint": {
-    "message": "矩形を描いてキャプチャ · ESCでキャンセル"
+    "message": "ドラッグして範囲を選択 · スクロールで範囲を広げる · Escでキャンセル"
   },
   "settingGoogleLens": {
     "message": "Google Lens 検索"
@@ -935,5 +935,57 @@
   "supportRate": {
     "message": "Chrome ウェブストアで評価する",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "楕円",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "直線",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "ペン",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "番号付きステップ",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "キャプチャ",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "PDFとして保存",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "印刷",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "$COUNT$ 分割",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "$TOTAL$ 中 $N$",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

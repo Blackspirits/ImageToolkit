@@ -451,7 +451,7 @@
     "message": "Отразить по вертикали"
   },
   "captureHint": {
-    "message": "Нарисуйте прямоугольник для захвата · ESC для отмены"
+    "message": "Выделите область перетаскиванием · прокрутите, чтобы продолжить · Esc — отмена"
   },
   "settingGoogleLens": {
     "message": "Поиск Google Lens"
@@ -936,5 +936,57 @@
   "supportRate": {
     "message": "Оценить в Chrome Web Store",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "Эллипс",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "Линия",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "Карандаш",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "Нумерованный шаг",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "Снять",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "Сохранить в PDF",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "Печать",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "Частей: $COUNT$",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "часть $N$ из $TOTAL$",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

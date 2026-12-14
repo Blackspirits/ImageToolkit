@@ -209,20 +209,23 @@ async function convertBlobToPng(blob) {
 }
 
 // ---------- Full-page capture ----------
-// One canvas per capture; slices are drawn as they arrive, so no message ever carries more
-// than one screen. The finished PNG goes straight to the handoff store for the editor.
+// Slices are drawn as they arrive, so no message ever carries more than one screen. A page
+// taller than one image may be (`partHeight`) is split into parts at full resolution, each
+// finished as a PNG as soon as the next one starts, so only one part is held as pixels at a time.
+// The finished image (or list of parts) goes straight to the handoff store for the viewer.
 const fullPages = new Map();
 
 // A capture whose service worker stopped midway is never finished: each session frees its own
 // pixels after five minutes without a slice, and at most two exist at once.
 const FULLPAGE_IDLE_MS = 5 * 60 * 1000;
 const FULLPAGE_MAX_SESSIONS = 2;
+const FULLPAGE_MAX_PART = 16384;
 
 function dropFullPage(session) {
   const entry = fullPages.get(session);
   if (!entry) return;
   clearTimeout(entry.timer);
-  entry.canvas.width = entry.canvas.height = 0;
+  if (entry.current) entry.current.canvas.width = entry.current.canvas.height = 0;
   fullPages.delete(session);
 }
 
@@ -234,51 +237,78 @@ function touchFullPage(session) {
   return entry;
 }
 
-function fullPageBegin({ width, height }) {
-  if (!(width >= 1 && height >= 1) || width > 16384 || height > 16384 || width * height > ITK.MAX_AREA) throw new Error('Invalid capture size');
+function fullPageBegin({ width, height, partHeight = height }) {
+  partHeight = Math.min(Math.round(partHeight), FULLPAGE_MAX_PART);
+  if (!(width >= 1 && height >= 1 && partHeight >= 1) || width > 16384 || width * partHeight > ITK.MAX_AREA) throw new Error('Invalid capture size');
   // Oldest first (a Map keeps insertion order).
   while (fullPages.size >= FULLPAGE_MAX_SESSIONS) dropFullPage(fullPages.keys().next().value);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
   const session = crypto.randomUUID();
-  fullPages.set(session, { canvas, timer: null });
+  fullPages.set(session, { width, height, partHeight, parts: [], current: null, timer: null });
   touchFullPage(session);
   return { session };
 }
 
-async function fullPageDraw({ session, dataUrl, crop, y, scale }) {
-  const canvas = touchFullPage(session)?.canvas;
-  if (!canvas) throw new Error('Capture expired');
+// The part's PNG, trimmed to `rows` when the capture ended inside it.
+async function finishPart(entry, rows = entry.current.canvas.height) {
+  let canvas = entry.current.canvas;
+  entry.current = null;
+  if (rows < 1) { canvas.width = canvas.height = 0; return; }
+  if (rows < canvas.height) {
+    const trimmed = document.createElement('canvas');
+    trimmed.width = canvas.width;
+    trimmed.height = rows;
+    trimmed.getContext('2d').drawImage(canvas, 0, 0);
+    canvas.width = canvas.height = 0;
+    canvas = trimmed;
+  }
+  entry.parts.push(await canvasToBlob(canvas, 'image/png'));
+  canvas.width = canvas.height = 0; // free the pixels now
+}
+
+async function partCanvas(entry, index) {
+  if (entry.current?.index === index) return entry.current.canvas;
+  if (entry.current) await finishPart(entry);
+  const canvas = document.createElement('canvas');
+  canvas.width = entry.width;
+  canvas.height = Math.min(entry.partHeight, entry.height - index * entry.partHeight);
+  entry.current = { index, canvas };
+  return canvas;
+}
+
+// `crop`: the rows and columns of this screenshot that belong to the image; `y`: where they go
+// in the whole image (across parts).
+async function fullPageDraw({ session, dataUrl, crop, y, scale = 1 }) {
+  const entry = touchFullPage(session);
+  if (!entry) throw new Error('Capture expired');
   const img = await loadImage(dataUrl);
   const x0 = Math.max(0, Math.round(crop.x) || 0), y0 = Math.max(0, Math.round(crop.y) || 0);
   const w = Math.min(crop.width, img.naturalWidth - x0), h = Math.min(crop.height, img.naturalHeight - y0);
   // A slice that lies outside the screenshot is an error, never an empty success.
   if (!(w >= 1 && h >= 1)) throw new Error('Capture area is outside the screenshot');
-  canvas.getContext('2d').drawImage(img, x0, y0, w, h, 0, y, Math.round(w * scale), Math.round(h * scale));
+  const dw = Math.round(w * scale), dh = Math.round(h * scale);
+  const first = Math.floor(y / entry.partHeight), last = Math.floor((Math.min(y + dh, entry.height) - 1) / entry.partHeight);
+  for (let index = first; index <= last; index++) {
+    // Parts already finished keep what they have (a slice joined a pixel higher overlaps them).
+    if (entry.current && index < entry.current.index) continue;
+    if (!entry.current && index < entry.parts.length) continue;
+    const canvas = await partCanvas(entry, index);
+    canvas.getContext('2d').drawImage(img, x0, y0, w, h, 0, y - index * entry.partHeight, dw, dh);
+  }
   return { success: true };
 }
 
-// `height`: how much of the canvas was really filled (a capture that stopped early is trimmed,
-// so the image never ends in an empty band).
+// `height`: how much of the image was really filled (a capture that stopped early is trimmed,
+// so the image never ends in an empty band). One part is stored as a Blob, several as a list.
 async function fullPageEnd({ session, height }) {
   const entry = fullPages.get(session);
   if (!entry) throw new Error('Capture expired');
   clearTimeout(entry.timer);
   fullPages.delete(session);
-  let canvas = entry.canvas;
-  const used = Math.round(Number(height));
-  if (used >= 1 && used < canvas.height) {
-    const trimmed = document.createElement('canvas');
-    trimmed.width = canvas.width;
-    trimmed.height = used;
-    trimmed.getContext('2d').drawImage(canvas, 0, 0);
-    canvas.width = canvas.height = 0;
-    canvas = trimmed;
-  }
-  const blob = await canvasToBlob(canvas, 'image/png');
-  canvas.width = canvas.height = 0; // free the pixels now
-  return { key: await ITK.handoff.put(blob, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS }) };
+  const used = Math.min(entry.height, Math.round(Number(height)) || entry.height);
+  if (entry.current) await finishPart(entry, used - entry.current.index * entry.partHeight);
+  if (!entry.parts.length) throw new Error('Nothing was captured');
+  const value = entry.parts.length === 1 ? entry.parts[0] : entry.parts;
+  return { key: await ITK.handoff.put(value, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS }), parts: entry.parts.length };
 }
 
 // ---------- Large downloads ----------

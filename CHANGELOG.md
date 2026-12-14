@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Capture viewer**: every screenshot (area, visible page, full page) opens in a tab next to the page, shown at the page's own size with its scroll, or all of it in the window as an overview (button or a click on the image), ready to **save** (PNG keeps the exact capture; JPG or WebP), **copy**, **crop** or **annotate** in the editor, in the same tab, with a **Back to screenshot** button there.
+- **Area capture held by the page**: scrolling while drawing (or dragging against the window's edge) extends the area beyond the screen, its top staying where it was started; taller areas are stitched like a full page. Once drawn, the area can be moved and resized with handles, then **captured**, **copied** straight to the clipboard or cancelled.
+- **Very long pages in parts**: a full-page capture is no longer scaled down and cut at 16 384 px; it is split into parts at full resolution (up to 12), shown one under the other in the viewer, saved together as a ZIP, and copied or edited one part at a time.
+- **PDF and print** in the capture viewer: the PDF cuts the capture into A4 pages so a long page reads like a document.
+- **Annotate**: ellipse (E), line (L), freehand pen (D) and numbered steps (N), renumbered after an undo.
 - **Support dialog**: the ♥ button opens a small dialog with every way to help — donations (Ko-fi, PayPal, Buy Me a Coffee) and free ones (star on GitHub, report a bug or suggest an idea, help translate, and rate on the Chrome Web Store for store installs) — instead of going straight to Ko-fi.
 - **The editor opens in a tab** next to the page instead of a separate window, with all the room of the browser. Its image is deleted when the tab closes or leaves for another page.
 - New Chrome Web Store screenshots in all 18 languages and promo tiles, rendered from the real extension on a demo page with fictional characters (`npm run store:shots`).

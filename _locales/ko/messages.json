@@ -450,7 +450,7 @@
     "message": "수직 뒤집기"
   },
   "captureHint": {
-    "message": "캡처할 영역을 드래그 · ESC로 취소"
+    "message": "드래그하여 영역 선택 · 스크롤하여 더 선택 · Esc로 취소"
   },
   "settingGoogleLens": {
     "message": "Google Lens 검색"
@@ -935,5 +935,57 @@
   "supportRate": {
     "message": "Chrome 웹 스토어에서 평가하기",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "타원",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "직선",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "펜",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "번호 단계",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "캡처",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "PDF로 저장",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "인쇄",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "$COUNT$개 부분",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "$TOTAL$개 중 $N$번째",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

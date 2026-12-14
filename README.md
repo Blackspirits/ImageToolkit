@@ -58,12 +58,16 @@ While the panel is open, new images are announced as they appear: `<img>`, `<pic
 - In the preview, ← / → browse through the filtered images
 
 ### 📸 Screen Capture
-Capture an **area**, the **visible page** (both with an optional 3/5/10-second delay) or the **full page**. The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, very tall pages are scaled before being cut, progress shows on the toolbar icon and **Esc** cancels. Start it from the panel, by right-clicking the toolbar icon, or with the `Alt+Shift+S` shortcut (customizable in `chrome://extensions/shortcuts`).
+Capture an **area**, the **visible page** (both with an optional 3/5/10-second delay) or the **full page**.
+
+An **area** belongs to the page: scroll while drawing (or drag against the top or bottom edge) to take more than one screen, its top staying where you started. Once drawn, move it or pull its handles, then **Capture**, **Copy** it straight to the clipboard, or **Cancel** (Enter, Ctrl+C and Esc do the same).
+
+The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, save as **PDF** (cut into A4 pages, so it reads like a document), **Print**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally at full resolution: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, a very long page is split into parts (saved together as a ZIP) instead of being scaled down, progress shows on the toolbar icon and **Esc** cancels. Start it from the panel, by right-clicking the toolbar icon, or with the `Alt+Shift+S` shortcut (customizable in `chrome://extensions/shortcuts`).
 
 ### ✂️ Editor
 The editor opens in a tab next to the page it came from. Crop, rotate and flip with presets for aspect ratios, common resolutions, social networks (Instagram, Facebook, YouTube, X, LinkedIn, Pinterest), TMDB and TheTVDB. Pick the output size and format, then **Save** (`Ctrl/⌘ + S`) or **Copy** (`Ctrl/⌘ + C`) the result.
 
-**Annotate** to redact or mark up before saving: **redact** with opaque colour (the sure way to hide data), **pixelate** (true block averages) and **blur** as softer effects, draw **boxes**, **arrows**, **text** (outlined so it reads on any background) and **highlights**, in six colours and three thicknesses, with undo/redo and one-key shortcuts (X P B R A T H). Marks scale with the image, and nothing changes until you press Apply (Ctrl+Enter).
+**Annotate** to redact or mark up before saving: **redact** with opaque colour (the sure way to hide data), **pixelate** (true block averages) and **blur** as softer effects, draw **boxes**, **ellipses**, **arrows**, **lines**, freehand with the **pen**, **text** (outlined so it reads on any background), **numbered steps** (1, 2, 3… renumbered after an undo) and **highlights**, in six colours and three thicknesses, with undo/redo and one-key shortcuts (X P B R E A L D T N H). Marks scale with the image, and nothing changes until you press Apply (Ctrl+Enter).
 
 ### 📋 Copy & Paste
 Copy any image to the clipboard as PNG, ready to paste into Slack, Discord, Figma or any app, or copy its link. Paste an image (or an image URL) anywhere in the panel with **Ctrl/⌘ + V** to open it in Tools, or drag one in from a web page.
@@ -132,7 +136,8 @@ ImageToolkit/
 │   ├── i18n.js            chrome.i18n-compatible language override
 │   ├── ui.js / ui.css     Design tokens and shared UI components
 │   ├── handoff.js         IndexedDB handoff of images between contexts
-│   ├── annotate.js        Editor annotations: redact, pixelate, blur, boxes, arrows, text
+│   ├── annotate.js        Editor annotations: redact, pixelate, blur, shapes, pen, text, steps
+│   ├── pdf.js             Minimal PDF writer (JPEG pages) for the capture viewer
 │   └── jszip / cropper    Bundled third-party libraries (MIT)
 ├── _locales/              18 language packs
 ├── tests/                 Unit (node:test) and end-to-end (Playwright) tests

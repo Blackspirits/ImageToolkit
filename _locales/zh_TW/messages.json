@@ -450,7 +450,7 @@
     "message": "垂直翻轉"
   },
   "captureHint": {
-    "message": "繪製矩形以擷取 · ESC 取消"
+    "message": "拖曳以選取區域 · 捲動可繼續向下選取 · 按 Esc 取消"
   },
   "settingGoogleLens": {
     "message": "Google Lens 搜尋"
@@ -935,5 +935,57 @@
   "supportRate": {
     "message": "在 Chrome 線上應用程式商店評分",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "橢圓",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "直線",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "畫筆",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "編號步驟",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "擷取",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "另存為 PDF",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "列印",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "$COUNT$ 部分",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "第 $N$ 部分，共 $TOTAL$ 部分",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

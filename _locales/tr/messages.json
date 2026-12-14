@@ -451,7 +451,7 @@
     "message": "Dikey çevir"
   },
   "captureHint": {
-    "message": "Yakalamak için bir dikdörtgen çizin · İptal için ESC"
+    "message": "Bir alan seçmek için sürükleyin · devam etmek için kaydırın · iptal için Esc"
   },
   "settingGoogleLens": {
     "message": "Google Lens araması"
@@ -936,5 +936,57 @@
   "supportRate": {
     "message": "Chrome Web Mağazası'nda değerlendir",
     "description": "Support dialog: link to rate the extension (only for Web Store installs)"
+  },
+  "toolEllipse": {
+    "message": "Elips",
+    "description": "Annotate tool: draw an ellipse"
+  },
+  "toolLine": {
+    "message": "Çizgi",
+    "description": "Annotate tool: draw a straight line"
+  },
+  "toolPen": {
+    "message": "Kalem",
+    "description": "Annotate tool: freehand drawing"
+  },
+  "toolStep": {
+    "message": "Numaralı adım",
+    "description": "Annotate tool: a numbered marker (1, 2, 3…) placed with a click"
+  },
+  "captureAreaCapture": {
+    "message": "Yakala",
+    "description": "Area capture overlay: button that captures the selected area"
+  },
+  "savePdf": {
+    "message": "PDF olarak kaydet",
+    "description": "Capture viewer: button tooltip, save the capture as a PDF (long pages cut into A4 pages)"
+  },
+  "print": {
+    "message": "Yazdır",
+    "description": "Capture viewer: button that prints the capture"
+  },
+  "partsCount": {
+    "message": "$COUNT$ parça",
+    "description": "Capture viewer: a very long page was split into this many images",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "3"
+      }
+    }
+  },
+  "partOf": {
+    "message": "$TOTAL$ parçadan $N$.",
+    "description": "Capture viewer: which part of a split capture (after 'copied')",
+    "placeholders": {
+      "n": {
+        "content": "$1",
+        "example": "2"
+      },
+      "total": {
+        "content": "$2",
+        "example": "3"
+      }
+    }
   }
 }

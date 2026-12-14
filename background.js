@@ -261,7 +261,7 @@ const handlers = {
   probeImageTypes: (msg) => probeImageTypes(msg.urls || []),
 
   // ----- From content scripts -----
-  captureSelection: (msg, sender) => captureSelection(sender.tab, msg.rect, sender.frameId),
+  captureSelection: (msg, sender) => captureSelection(sender.tab, msg, sender.frameId),
   autoScrollProgress: (msg, sender) => {
     const pct = Math.max(0, Math.min(100, Math.round(Number(msg.pct) || 0)));
     chrome.runtime.sendMessage({ action: 'autoScrollProgressUpdate', tabId: sender.tab?.id, pct }).catch(() => {});
@@ -835,7 +835,11 @@ async function startCapture(tabId, delaySeconds = 0) {
   const target = { tabId };
   try {
     // Also tells us early whether the page can be scripted at all (chrome://, Web Store…).
-    await chrome.scripting.executeScript({ target, func: (hint) => { window.__imagetoolkit_hint = hint; }, args: [t('captureHint')] });
+    const strings = {
+      hint: t('captureHint'), capture: t('captureAreaCapture'), copy: t('copyClipboard'), cancel: t('cancel'),
+      copied: t('notifCopied'), copyFailed: t('errorCopyFailed'),
+    };
+    await chrome.scripting.executeScript({ target, func: (s) => { window.__imagetoolkit_strings = s; }, args: [strings] });
   } catch {
     notify(t('errorRestrictedPage'), { error: true });
     return { error: 'restricted' };
@@ -925,20 +929,44 @@ async function isFrontTab(tabId, windowId) {
   return Boolean(tab?.active && tab.windowId === windowId);
 }
 
-async function captureSelection(tab, rawRect, frameId = 0) {
+// An area drawn by the overlay, in CSS pixels of the document, with the scroll position and
+// window size it was drawn in. An area on the screen is cropped from one screenshot (as it is
+// seen, fixed bars included); a taller one is scrolled through like a full page. `copy`: the
+// image goes back to the overlay (which writes it to the clipboard) instead of to the viewer.
+async function captureSelection(tab, message, frameId = 0) {
   if (tab?.windowId == null || !Number.isInteger(tab.id)) return { error: 'noTab' };
   // The overlay only ever runs in the top document of the tab.
   if (frameId !== 0) return { error: 'Invalid sender' };
+  const rect = validCaptureRect(message?.rect);
+  const view = message?.view;
+  const viewValues = [view?.scrollX, view?.scrollY, view?.width, view?.height].map(Number);
+  const copy = message?.copy === true;
+  if (!rect || !viewValues.every(Number.isFinite) || !(viewValues[2] >= 1 && viewValues[3] >= 1)) {
+    await loadSettingsAndLocale();
+    notify(`${t('errorCaptureFailed')}: Invalid selection`, { error: true });
+    return { error: 'Invalid selection' };
+  }
+  const [scrollX, scrollY, viewWidth, viewHeight] = viewValues;
+  const onScreen = rect.y >= scrollY - 1 && rect.y + rect.height <= scrollY + viewHeight + 1
+    && rect.x >= scrollX - 1 && rect.x + rect.width <= scrollX + viewWidth + 1;
+  if (!onScreen) return captureFullPage(tab.id, { region: rect, copy });
+
   const watch = watchTab(tab.id, tab.windowId);
   try {
-    const rect = validCaptureRect(rawRect);
-    if (!rect) throw new Error('Invalid selection');
     if (!(await isFrontTab(tab.id, tab.windowId))) throw tabChanged();
     const dataUrl = await captureTab(tab.windowId);
     if (watch.changed || !(await isFrontTab(tab.id, tab.windowId)) || watch.changed) throw tabChanged();
+    // The screenshot's own scale (device pixels per CSS pixel: display scale and page zoom).
+    const size = await offscreenRequest({ action: 'image-size', dataUrl }, 15000);
+    const px = size.width / viewWidth;
+    const crop = {
+      x: Math.max(0, (rect.x - scrollX) * px), y: Math.max(0, (rect.y - scrollY) * px),
+      width: rect.width * px, height: rect.height * px,
+    };
     // Never fall back to the whole screenshot: the user asked for one area only.
-    const { dataUrl: cropped } = await offscreenRequest({ action: 'offscreen-crop', dataUrl, rect }, 15000);
+    const { dataUrl: cropped } = await offscreenRequest({ action: 'offscreen-crop', dataUrl, rect: crop }, 15000);
     if (!cropped || !cropped.startsWith('data:image/')) throw new Error('Crop failed');
+    if (copy) return { success: true, dataUrl: cropped };
     await openViewer(cropped, { site: hostOf(tab.url), title: tab.title || '', opener: tab });
     return { success: true };
   } catch (err) {
@@ -984,7 +1012,8 @@ async function captureVisible(tabId, delaySeconds = 0) {
 // - A capture belongs to one tab: if another tab comes to the front or the page navigates, it stops.
 // - Every step has a time limit, the whole capture a deadline, and a page that stops scrolling
 //   ends it, so it can never hang. The page also restores itself if this worker dies midway.
-const FULLPAGE_MAX_HEIGHT = 16384;   // device pixels; taller pages are scaled down (to 50%), then cut
+const FULLPAGE_MAX_HEIGHT = 16384;   // device pixels per part: taller pages are split, at full resolution
+const FULLPAGE_MAX_PARTS = 12;       // beyond that, the capture is cut (with a notice)
 const FULLPAGE_DEADLINE_MS = 120000;
 const FULLPAGE_STEP_MS = 15000;
 let fullPageBusy = false;
@@ -998,7 +1027,10 @@ function withTimeout(promise, ms, what) {
 
 const tabChanged = () => Object.assign(new Error('tab changed'), { tabChanged: true });
 
-async function captureFullPage(tabId) {
+// `region` (optional): an area of the page, in CSS pixels of the document, to capture instead of
+// the whole page — an area selection taller than the screen. `copy`: hand the image back
+// (as a data URL) instead of opening the viewer, for the area overlay's Copy button.
+async function captureFullPage(tabId, { region = null, copy = false } = {}) {
   if (!Number.isInteger(tabId)) return { error: 'noTab' };
   if (fullPageBusy) return { error: 'busy' };
   fullPageBusy = true;
@@ -1043,72 +1075,94 @@ async function captureFullPage(tabId) {
 
     // The first screenshot gives the real pixel scale and visible height: with page zoom or an
     // emulated viewport they differ from devicePixelRatio and clientHeight, and trusting those
-    // would leave gaps between slices.
-    const first = await shoot(0, false);
+    // would leave gaps between slices. An area starts where it was drawn, with the page's fixed
+    // bars hidden from the first screen on (they would cover its top).
+    const startY = region ? Math.max(0, region.y) : 0;
+    const first = await shoot(startY, Boolean(region));
     if (!first) return { cancelled: true };
     const size = await offscreenRequest({ action: 'image-size', dataUrl: first.dataUrl }, 15000);
     const px = size.width / page.innerWidth;                         // device pixels per CSS pixel
     const viewHeight = Math.max(1, Math.min(page.height, Math.floor(size.height / px) - page.top));
-    const fullWidth = Math.round(page.width * px);
-    const fullHeight = Math.round(page.scrollHeight * px);
-    // Within one side's limit and the editor's area limit (100 MP): scaled down to 50% at most,
-    // then cut.
-    const scale = Math.max(0.5, Math.min(1, FULLPAGE_MAX_HEIGHT / fullHeight, Math.sqrt(ITK.MAX_AREA / (fullWidth * fullHeight))));
+    // The rows wanted, in document CSS pixels: the whole page (from wherever it would scroll to),
+    // or the area. Columns: the page's visible width, or the area's.
+    const top = region ? startY : first.at.y;
+    const bottom = region ? Math.min(region.y + region.height, page.scrollHeight) : page.scrollHeight;
+    const left = region ? Math.max(0, region.x - (first.at.x || 0)) : 0;
+    const cssWidth = region ? Math.max(1, Math.min(region.width, page.width - left)) : page.width;
+    const fullWidth = Math.round(cssWidth * px);
+    const fullHeight = Math.max(1, Math.round((bottom - top) * px));
+    // Full resolution; only an impossibly wide page is narrowed. A tall one is split into parts.
+    const scale = Math.min(1, 16384 / fullWidth);
     const width = Math.max(1, Math.round(fullWidth * scale));
-    const maxHeight = Math.min(FULLPAGE_MAX_HEIGHT, Math.floor(ITK.MAX_AREA / width));
+    const partHeight = Math.max(1, Math.min(FULLPAGE_MAX_HEIGHT, Math.floor(ITK.MAX_AREA / width)));
+    const maxHeight = partHeight * FULLPAGE_MAX_PARTS;
     const height = Math.max(1, Math.min(maxHeight, Math.round(fullHeight * scale)));
     const cut = Math.round(fullHeight * scale) > maxHeight;
-    session = (await offscreenRequest({ action: 'fullpage-begin', width, height }, 15000)).session;
-    const crop = { x: Math.round(page.left * px), y: Math.round(page.top * px), width: fullWidth, height: Math.round(viewHeight * px) };
+    session = (await offscreenRequest({ action: 'fullpage-begin', width, height, partHeight }, 15000)).session;
 
-    const maxSlices = Math.ceil(page.scrollHeight / viewHeight) + 2;
+    const maxSlices = Math.ceil((bottom - top) / viewHeight) + 2;
     // The image only ever holds what was captured without a gap, from the first slice down:
     // chats and virtual lists (Discord, Slack…) that jump while scrolling end the capture at
     // the jump, and the result is trimmed to what was really taken.
-    const origin = first.at.y; // a page that will not go to the top starts lower
     let slice = first;
-    let incomplete = origin > 1;
+    let incomplete = !region && first.at.y > 1; // a page that will not go to the top starts lower
     let finished = false;
-    let coveredTo = origin;
+    let coveredTo = top;
     let grewTo = page.scrollHeight;
-    // Where the slice drawn last ends on the canvas. With a fractional pixel scale (Windows at
+    // Where the slice drawn last ends in the image. With a fractional pixel scale (Windows at
     // 125%, page zoom) scroll positions round to device pixels, and a slice can land a pixel or
     // two below the previous one: it is joined to it, never leaving an empty line between them.
     let drawnTo = 0;
     for (let i = 0; i < maxSlices; i++) {
-      let y = Math.round((slice.at.y - origin) * px * scale);
-      if (y > drawnTo && y - drawnTo <= 2) y = drawnTo;
-      await offscreenRequest({ action: 'fullpage-draw', session, dataUrl: slice.dataUrl, crop, y, scale }, 15000);
-      drawnTo = Math.max(drawnTo, y + Math.round(crop.height * scale));
+      // This screen shows document rows at.y … at.y + viewHeight; it gives those inside the area.
+      const from = Math.max(slice.at.y, top), to = Math.min(slice.at.y + viewHeight, bottom);
+      if (to > from) {
+        let y = Math.round((from - top) * px * scale);
+        if (y > drawnTo && y - drawnTo <= 2) y = drawnTo;
+        const crop = {
+          x: Math.round((page.left + left) * px), width: fullWidth,
+          y: Math.round((page.top + from - slice.at.y) * px), height: Math.round((to - from) * px),
+        };
+        await offscreenRequest({ action: 'fullpage-draw', session, dataUrl: slice.dataUrl, crop, y, scale }, 15000);
+        drawnTo = Math.max(drawnTo, y + Math.round(crop.height * scale));
+        coveredTo = Math.max(coveredTo, to);
+      }
       grewTo = Math.max(grewTo, slice.at.scrollHeight || 0);
-      const bottom = slice.at.y + viewHeight;
-      coveredTo = Math.max(coveredTo, bottom);
-      // Done at the end of the page, or where a very tall capture is cut.
-      if (bottom >= page.scrollHeight || (bottom - origin) * px * scale >= height) { finished = true; break; }
+      const end = slice.at.y + viewHeight;
+      // Done at the end of the page or area, or where a very tall capture is cut.
+      if (end >= bottom || (end - top) * px * scale >= height) { finished = true; break; }
       if (Date.now() > deadline) break;
       chrome.action.setBadgeText({ tabId, text: `${Math.min(99, Math.round(((i + 1) / (maxSlices - 2)) * 100))}%` }).catch(() => {});
-      const next = await shoot(bottom, true);
+      const next = await shoot(end, true);
       if (!next) return { cancelled: true };
       // A page that refuses to scroll further (scripts resetting it, snap points), or that jumped
       // past the next screen, ends here.
-      if (next.at.y <= slice.at.y || next.at.y > bottom + 1) break;
+      if (next.at.y <= slice.at.y || next.at.y > end + 1) break;
       slice = next;
     }
     if (!finished) incomplete = true;
-    const grew = grewTo > page.scrollHeight + 4;
+    const grew = !region && grewTo > page.scrollHeight + 4;
     // Never taller than what was drawn: slices joined a pixel or two higher end the image sooner.
-    const usedHeight = Math.max(1, Math.min(height, drawnTo, Math.round((coveredTo - origin) * px * scale)));
+    const usedHeight = Math.max(1, Math.min(height, drawnTo, Math.round((coveredTo - top) * px * scale)));
 
-    const { key } = await offscreenRequest({ action: 'fullpage-end', session, height: usedHeight }, 60000);
+    const { key, parts } = await offscreenRequest({ action: 'fullpage-end', session, height: usedHeight }, 60000);
     session = null;
     await run(fullPageRestore).catch(() => {});
     prepared = false;
+    if (copy) {
+      // One image to the clipboard; a capture in parts opens in the viewer instead.
+      const value = parts === 1 ? await handoff.get(key).catch(() => null) : null;
+      if (value instanceof Blob && ITK.fitsInMessage(value.size)) {
+        await handoff.remove(key).catch(() => {});
+        return { success: true, dataUrl: await blobToDataUrl(value) };
+      }
+    }
     await openHandoffPage('view.html', key, { site: hostOf(startUrl), title: tab.title || '', opener: tab, capture: true });
     if (cut || incomplete || grew) {
       await loadSettingsAndLocale();
       notify(cut ? t('fullPageCut', [String(Math.round(height / px / scale))]) : t('fullPageIncomplete'));
     }
-    return { success: true, width, height: usedHeight, truncated: cut || incomplete || grew };
+    return { success: true, width, height: usedHeight, parts, truncated: cut || incomplete || grew, viewer: true };
   } catch (err) {
     await loadSettingsAndLocale();
     const message = err.restricted ? t('errorRestrictedPage') : err.tabChanged ? t('captureTabChanged') : `${t('errorCaptureFailed')}: ${err.message}`;
@@ -1252,6 +1306,7 @@ async function fullPageScroll(y, hideFloating) {
   const root = document.scrollingElement || document.documentElement;
   return {
     y: state.box ? state.box.scrollTop : scrollY,
+    x: state.box ? state.box.scrollLeft : scrollX,
     scrollHeight: state.box ? state.box.scrollHeight : root.scrollHeight,
     cancelled: state.cancelled,
   };

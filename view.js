@@ -1,8 +1,10 @@
 // ============================================================
 // ImageToolkit – Capture viewer
-// Shows a screenshot whole, at the tab's width with the page's own scroll, ready to save or
-// copy; Crop and Annotate continue in the editor, in the same tab, with the same image.
-// Requires lib/core.js, lib/i18n.js, lib/ui.js and lib/handoff.js.
+// Shows a screenshot whole, at the tab's width with the page's own scroll, ready to save, copy,
+// print or turn into a PDF; Crop and Annotate continue in the editor, in the same tab.
+// A very long page arrives in parts (each at full resolution): they are shown one under the
+// other, saved together as a ZIP, and cut into A4 pages for the PDF.
+// Requires lib/core.js, lib/i18n.js, lib/ui.js, lib/handoff.js, lib/pdf.js and lib/jszip.min.js.
 // ============================================================
 
 'use strict';
@@ -15,11 +17,12 @@ const $ = (id) => document.getElementById(id);
 const view = {
   settings: {},
   params: new URLSearchParams(location.search),
-  blob: null,
-  url: '',
-  width: 0,
-  height: 0,
-  whole: false, // the whole capture in the window (an overview) instead of at the page's size
+  parts: [],     // Blobs, one per image (a single capture has one)
+  urls: [],
+  images: [],
+  width: 0,      // device pixels (of the first part; all parts share it)
+  height: 0,     // device pixels, all parts together
+  whole: false,  // the whole capture in the window (an overview) instead of at the page's size
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -32,32 +35,47 @@ document.addEventListener('DOMContentLoaded', async () => {
   initControls();
 
   const source = await handoff.get(view.params.get('key')).catch(() => null);
-  if (!source) { showStatus(t('errorNoImage'), true); return; }
   try {
-    view.blob = source instanceof Blob ? source : await (await fetch(source)).blob();
+    if (!source) throw new Error('none');
+    const list = Array.isArray(source) ? source : [source];
+    view.parts = await Promise.all(list.map(async (item) => (item instanceof Blob ? item : (await fetch(item)).blob())));
+    if (!view.parts.length) throw new Error('none');
   } catch {
     showStatus(t('errorNoImage'), true);
     return;
   }
-  view.url = URL.createObjectURL(view.blob);
-  const img = $('shot');
-  img.addEventListener('load', () => {
-    view.width = img.naturalWidth;
-    view.height = img.naturalHeight;
-    $('info-text').textContent = `${view.width} × ${view.height} px`;
-    img.hidden = false;
-    layout();
-    new ResizeObserver(() => layout()).observe($('stage'));
-    showStatus('');
-    $('stage').focus({ preventScroll: true });
-    app.dataset.ready = 'true';
-  }, { once: true });
-  img.addEventListener('error', () => showStatus(t('errorNoImage'), true), { once: true });
-  img.src = view.url;
+  view.urls = view.parts.map((blob) => URL.createObjectURL(blob));
+  const shots = $('shots');
+  view.images = view.urls.map((url, i) => {
+    const img = document.createElement('img');
+    img.className = 'shot';
+    img.alt = '';
+    if (i === 0) img.id = 'shot';
+    img.src = url;
+    return img;
+  });
+  try {
+    await Promise.all(view.images.map((img) => img.decode()));
+  } catch {
+    showStatus(t('errorNoImage'), true);
+    return;
+  }
+  shots.replaceChildren(...view.images);
+  view.width = view.images[0].naturalWidth;
+  view.height = view.images.reduce((sum, img) => sum + img.naturalHeight, 0);
+  const many = view.parts.length > 1;
+  $('info-text').textContent = `${view.width} × ${view.height} px`;
+  $('parts-text').textContent = many ? t('partsCount', [String(view.parts.length)]) : '';
+  shots.hidden = false;
+  layout();
+  new ResizeObserver(() => layout()).observe($('stage'));
+  showStatus('');
+  $('stage').focus({ preventScroll: true });
+  app.dataset.ready = 'true';
 });
 
 // Kept while the page may come back from the back/forward cache (Back from the editor).
-addEventListener('pagehide', (e) => { if (!e.persisted && view.url) URL.revokeObjectURL(view.url); });
+addEventListener('pagehide', (e) => { if (!e.persisted) view.urls.forEach((url) => URL.revokeObjectURL(url)); });
 // Back from the editor: the image may have been annotated there since; show it as it is now.
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
@@ -77,9 +95,11 @@ function initControls() {
 
   $('btn-zoom').addEventListener('click', () => setWhole(!view.whole));
   // A click on the capture switches too, like an image viewer.
-  $('shot').addEventListener('click', () => { if (!$('btn-zoom').disabled) setWhole(!view.whole); });
+  $('shots').addEventListener('click', () => { if (!$('btn-zoom').disabled) setWhole(!view.whole); });
   $('btn-save').addEventListener('click', () => withBusy($('btn-save'), save));
   $('btn-copy').addEventListener('click', () => withBusy($('btn-copy'), copy));
+  $('btn-pdf').addEventListener('click', () => withBusy($('btn-pdf'), savePdf));
+  $('btn-print').addEventListener('click', () => { if (view.width) print(); });
   // Same tab, same image: the editor takes over (and the image stays tied to this tab).
   $('btn-crop').addEventListener('click', () => openEditor(false));
   $('btn-annotate').addEventListener('click', () => openEditor(true));
@@ -88,6 +108,7 @@ function initControls() {
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
     if (mod && key === 's') { e.preventDefault(); $('btn-save').click(); return; }
+    if (mod && key === 'p') { e.preventDefault(); $('btn-print').click(); return; }
     if (mod && key === 'c' && !getSelection().toString()) { e.preventDefault(); $('btn-copy').click(); }
   });
 }
@@ -106,14 +127,15 @@ function stageBox() {
 
 function layout() {
   if (!view.width) return;
-  const img = $('shot');
   const box = stageBox();
   const pageWidth = view.width / devicePixelRatio, pageHeight = view.height / devicePixelRatio;
   const fitsAlready = pageWidth <= box.width + 1 && pageHeight <= box.height + 1;
   const scale = view.whole && !fitsAlready ? Math.min(1, box.width / pageWidth, box.height / pageHeight) : Math.min(1, box.width / pageWidth);
-  img.style.width = `${Math.max(1, Math.floor(pageWidth * scale))}px`;
-  img.classList.toggle('zoomable', !fitsAlready);
-  img.classList.toggle('whole', view.whole && !fitsAlready);
+  const width = `${Math.max(1, Math.floor(pageWidth * scale))}px`;
+  for (const img of view.images) img.style.width = width;
+  const shots = $('shots');
+  shots.classList.toggle('zoomable', !fitsAlready);
+  shots.classList.toggle('whole', view.whole && !fitsAlready);
   const btn = $('btn-zoom');
   btn.disabled = fitsAlready;
   btn.setAttribute('aria-pressed', String(view.whole && !fitsAlready));
@@ -127,50 +149,93 @@ function setWhole(whole) {
   if (!whole) $('stage').scrollTo({ top: 0 });
 }
 
+// The part shown in the middle of the window (copy and the editor work on one image).
+function currentPart() {
+  if (view.images.length < 2) return 0;
+  const stage = $('stage').getBoundingClientRect();
+  const middle = stage.top + stage.height / 2;
+  const index = view.images.findIndex((img) => img.getBoundingClientRect().bottom >= middle);
+  return index < 0 ? view.images.length - 1 : index;
+}
+
 function openEditor(annotate) {
   const params = new URLSearchParams(view.params);
   if (annotate) params.set('annotate', '1');
   else params.delete('annotate');
+  if (view.parts.length > 1) params.set('part', String(currentPart()));
+  else params.delete('part');
   params.set('from', 'view'); // the editor offers a way back here
   location.href = `resize.html?${params}`;
 }
 
-// ---------- Save and copy ----------
+// ---------- Save, copy, PDF ----------
 const currentFormat = () => $('view-format').querySelector('.seg.active')?.dataset.value || 'png';
 
 // A PNG capture saved as PNG keeps its exact bytes; other formats are encoded from it.
-async function encode(format) {
-  if (format === 'png' && view.blob.type === 'image/png') return view.blob;
+async function encode(format, index = 0) {
+  const blob = view.parts[index], img = view.images[index];
+  if (format === 'png' && blob.type === 'image/png') return blob;
   const canvas = document.createElement('canvas');
-  canvas.width = view.width;
-  canvas.height = view.height;
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d');
   if (format === 'jpeg') {
     ctx.fillStyle = view.settings.jpgBackground || '#FFFFFF';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  ctx.drawImage($('shot'), 0, 0);
+  ctx.drawImage(img, 0, 0);
   const quality = (view.settings.defaultQuality ?? 85) / 100;
-  const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('errorSaveFailed')))), ITK.outputMime(format), quality));
+  const out = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('errorSaveFailed')))), ITK.outputMime(format), quality));
   canvas.width = canvas.height = 0; // a full-page canvas can be large: free it now
-  return blob;
+  return out;
 }
+
+function fileName(format) {
+  const s = view.settings;
+  return ITK.buildFilename('data:,', {
+    format, sourceName: 'screenshot',
+    pageHost: view.params.get('site') || '', pageTitle: view.params.get('title') || '',
+    subfolder: s.subfolder, filenamePattern: s.filenamePattern, filenamePrefix: s.filenamePrefix, filenameTemplate: s.filenameTemplate,
+    cropWidth: view.width, cropHeight: view.height, knownWidth: view.width, knownHeight: view.height,
+  });
+}
+
+// Same path and name, another extension (…/name.png → …/name.zip, name-2.png).
+const withExtension = (name, ext) => name.replace(/\.[a-z0-9]+$/i, '') + ext;
 
 async function save() {
   if (!view.width) return;
   try {
     const format = currentFormat();
-    const blob = await encode(format);
-    const s = view.settings;
-    const filename = ITK.buildFilename('data:,', {
-      format, sourceName: 'screenshot',
-      pageHost: view.params.get('site') || '', pageTitle: view.params.get('title') || '',
-      subfolder: s.subfolder, filenamePattern: s.filenamePattern, filenamePrefix: s.filenamePrefix, filenameTemplate: s.filenameTemplate,
-      cropWidth: view.width, cropHeight: view.height, knownWidth: view.width, knownHeight: view.height,
-    });
-    const res = await ui.saveBlob(blob, filename, s.saveAs !== false);
+    const name = fileName(format);
+    let blob, filename;
+    if (view.parts.length === 1) {
+      blob = await encode(format);
+      filename = name;
+    } else {
+      // All parts in one file, numbered in page order.
+      const zip = new JSZip();
+      const base = name.split('/').pop();
+      const ext = base.match(/\.[a-z0-9]+$/i)?.[0] || `.${format}`;
+      for (let i = 0; i < view.parts.length; i++) zip.file(withExtension(base, `-${i + 1}${ext}`), await encode(format, i));
+      blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      filename = withExtension(name, '.zip');
+    }
+    const res = await ui.saveBlob(blob, filename, view.settings.saveAs !== false);
     if (res.cancelled) return;
-    toast(`${t('notifSavedAs', [ITK.formatLabel(format)])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
+    toast(`${t('notifSavedAs', [view.parts.length > 1 ? 'ZIP' : ITK.formatLabel(format)])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
+  } catch (err) {
+    toast(`${t('errorSaveFailed')}: ${err.message}`, 'error');
+  }
+}
+
+async function savePdf() {
+  if (!view.width) return;
+  try {
+    const blob = await ITK.pdf.fromImages(view.parts);
+    const res = await ui.saveBlob(blob, withExtension(fileName('png'), '.pdf'), view.settings.saveAs !== false);
+    if (res.cancelled) return;
+    toast(`${t('notifSavedAs', ['PDF'])} · ${ITK.formatBytes(blob.size)}`);
   } catch (err) {
     toast(`${t('errorSaveFailed')}: ${err.message}`, 'error');
   }
@@ -178,9 +243,10 @@ async function save() {
 
 async function copy() {
   if (!view.width) return;
+  const index = currentPart();
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': encode('png') })]);
-    toast(t('notifCopied'));
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': encode('png', index) })]);
+    toast(view.parts.length > 1 ? `${t('notifCopied')} (${t('partOf', [String(index + 1), String(view.parts.length)])})` : t('notifCopied'));
   } catch (err) {
     toast(`${t('errorCopyFailed')}: ${err.message}`, 'error');
   }
