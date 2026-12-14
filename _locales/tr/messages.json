@@ -1071,5 +1071,29 @@
   "settingSearchEngines": {
     "message": "Arama motorları",
     "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Bir öğeyi yakala",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Yakalamak için bir öğeye tıkla · daha büyük ya da küçük için tekerlek veya ↑↓ · iptal için Esc",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Sayfanın bir öğesini yakala",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Sayfanın görünen kısmını yakala",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit panelini aç",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Kısayolları değiştir",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

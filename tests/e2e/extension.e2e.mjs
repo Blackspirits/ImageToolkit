@@ -2657,6 +2657,93 @@ test('area capture: handles resize the area, a tiny drag is not an area, Esc can
   await page.close();
 });
 
+// A card with a paragraph inside, a click counter, and a section taller than the window.
+FIXTURES['elements.html'] = Buffer.from('<!doctype html><title>elements</title><style>body{margin:0}'
+  + '.card{position:absolute;left:40px;top:60px;width:300px;height:200px;background:rgb(30,120,200)}.card p{margin:20px;height:60px;background:rgb(250,200,40)}'
+  + '#tall{position:absolute;left:0;top:400px;width:500px}#tall div{height:200px}</style><body>'
+  + '<div class="card" onclick="window.clicks=(window.clicks||0)+1"><p onclick="window.clicks=(window.clicks||0)+1">text</p></div><section id="tall">'
+  + BAND_COLOURS.slice(0, 8).map((c) => `<div style="background:rgb(${c.join(',')})"></div>`).join('') + '</section></body>');
+
+test('element capture: the element under the pointer, a larger one with the wheel, the whole of a tall one; the page sees no click', async () => {
+  // A freshly sized window for each capture (closing a viewer tab can resize it).
+  let page, tabId, dpr;
+  const fresh = async () => {
+    await page?.close();
+    page = await screenPage('elements.html');
+    await page.bringToFront();
+    tabId = await tabIdOf(base + 'elements.html');
+    dpr = await page.evaluate(() => devicePixelRatio);
+  };
+  await fresh();
+  const pick = async () => {
+    assert.deepEqual(await send({ action: 'captureElement', tabId }), { success: true });
+    await page.waitForSelector('#imagetoolkit-pick-overlay');
+    await page.bringToFront();
+  };
+  const label = () => page.evaluate(() => document.querySelector('#imagetoolkit-pick-overlay > div:nth-child(2)').textContent);
+  const viewerOf = async (known) => {
+    const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+    await viewer.waitForSelector('#app[data-ready="true"]', { timeout: 20000 });
+    return viewer;
+  };
+
+  // The paragraph under the pointer, then its card with the wheel (and back with ↓, up with ↑).
+  await pick();
+  await page.mouse.move(100, 100);
+  assert.match(await label(), /^p {2}260 × 60$/);
+  await page.mouse.wheel(0, -100);
+  assert.match(await label(), /^div\.card {2}300 × 200$/);
+  await page.keyboard.press('ArrowDown');
+  assert.match(await label(), /^p /);
+  await page.keyboard.press('ArrowUp');
+  let known = new Set(ctx.pages());
+  await page.mouse.click(100, 100);
+  let viewer = await viewerOf(known);
+  assert.equal(await viewer.textContent('#info-text'), `${300 * dpr} × ${200 * dpr} px`);
+  await viewer.close();
+  assert.equal(await page.evaluate(() => window.clicks || 0), 0);
+  assert.equal(await page.$('#imagetoolkit-pick-overlay'), null);
+
+  // Taller than the window: captured whole, band after band.
+  await fresh();
+  await pick();
+  await page.mouse.move(250, 500);
+  await page.mouse.wheel(0, -100);
+  assert.match(await label(), /^section#tall {2}500 × 1600$/);
+  known = new Set(ctx.pages());
+  await page.keyboard.press('Enter');
+  viewer = await viewerOf(known);
+  const { w, h, runs } = await viewerBands(viewer);
+  assert.equal(w, 500 * dpr);
+  assert.ok(Math.abs(h - 1600 * dpr) <= 2 * dpr, `as tall as the element: ${h}`);
+  assert.deepEqual(runs.map((r) => r.b), [0, 1, 2, 3, 4, 5, 6, 7]);
+  await viewer.close();
+
+  // Esc leaves without capturing, and the page's clicks work again.
+  await fresh();
+  await pick();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#imagetoolkit-pick-overlay', { state: 'detached' });
+  await page.mouse.click(100, 100);
+  assert.equal(await page.evaluate(() => window.clicks || 0), 2); // the paragraph's and its card's
+  await page.close();
+});
+
+test('shortcuts: open the panel and every capture can have one; About lists those set and links to change them', async () => {
+  const commands = await sw.evaluate(() => chrome.commands.getAll());
+  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel']);
+  await freshPanel();
+  await ui.click('#tab-btn-settings');
+  const listed = await ui.evaluate(() => [...document.querySelectorAll('#shortcut-list [data-command]')].map((p) => `${p.dataset.command}=${p.querySelector('kbd').textContent}`));
+  const set = commands.filter((c) => c.shortcut).map((c) => `${c.name}=${c.shortcut}`);
+  assert.deepEqual(listed.sort(), set.filter((x) => !x.startsWith('_')).sort());
+  assert.ok(listed.some((x) => x.startsWith('capture-area=')), listed.join());
+  assert.equal(await ui.isVisible('#btn-shortcuts'), true);
+  // The panel's own button picks an element too.
+  assert.equal(await ui.getAttribute('#btn-capture-element', 'title'), await ui.evaluate(() => t('captureElement')));
+  await ui.click('#tab-btn-images');
+});
+
 test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
   const page = await areaPage();

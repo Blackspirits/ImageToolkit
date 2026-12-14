@@ -42,12 +42,25 @@
     "default_path": "popup.html?mode=sidepanel"
   },
   "commands": {
+    "open-panel": {
+      "suggested_key": {
+        "default": "Alt+Shift+I",
+        "mac": "Alt+Shift+I"
+      },
+      "description": "__MSG_cmdOpenPanel__"
+    },
     "capture-area": {
       "suggested_key": {
         "default": "Alt+Shift+S",
         "mac": "Alt+Shift+S"
       },
       "description": "__MSG_cmdCaptureArea__"
+    },
+    "capture-element": {
+      "description": "__MSG_cmdCaptureElement__"
+    },
+    "capture-visible": {
+      "description": "__MSG_cmdCaptureVisible__"
     },
     "capture-full-page": {
       "description": "__MSG_cmdCaptureFullPage__"

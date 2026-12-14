@@ -1071,5 +1071,29 @@
   "settingSearchEngines": {
     "message": "Поисковые системы",
     "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Снимок элемента",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Щёлкните элемент, чтобы снять его · колесо или ↑↓ — больше или меньше · Esc — отмена",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Снимок элемента страницы",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Снимок видимой части страницы",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Открыть панель ImageToolkit",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Изменить сочетания клавиш",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

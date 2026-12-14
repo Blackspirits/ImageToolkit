@@ -1070,5 +1070,29 @@
   "settingSearchEngines": {
     "message": "Công cụ tìm kiếm",
     "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Chụp một phần tử",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Nhấp vào một phần tử để chụp · con lăn hoặc ↑↓ để chọn lớn hơn hay nhỏ hơn · Esc để hủy",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Chụp một phần tử của trang",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Chụp phần đang hiển thị của trang",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Mở bảng ImageToolkit",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Đổi phím tắt",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

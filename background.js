@@ -81,6 +81,7 @@ async function buildContextMenus() {
 
   // Right-click on the toolbar icon
   add({ id: 'action-capture-area', title: t('titleCapture'), contexts: ['action'] });
+  add({ id: 'action-capture-element', title: t('captureElement'), contexts: ['action'] });
   add({ id: 'action-capture-visible', title: t('captureVisible'), contexts: ['action'] });
   add({ id: 'action-capture-full', title: t('captureFullPage'), contexts: ['action'] });
 }
@@ -149,8 +150,10 @@ chrome.runtime.onStartup.addListener(() => {
   initializeExtensionRuntime().catch(() => {});
 });
 
+let panelOnActionClick = true;
 function applySidePanelBehavior(settings) {
   const openAsPanel = settings.openAsSidePanel !== false;
+  panelOnActionClick = openAsPanel;
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: openAsPanel }).catch(() => {});
 }
 
@@ -172,6 +175,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const id = String(info.menuItemId);
 
   if (id === 'action-capture-area') { startCapture(tab?.id).catch(() => {}); return; }
+  if (id === 'action-capture-element') { startCapture(tab?.id, 0, 'pick.js').catch(() => {}); return; }
   if (id === 'action-capture-visible') { captureVisible(tab?.id).catch(() => {}); return; }
   if (id === 'action-capture-full') { captureFullPage(tab?.id).catch(() => {}); return; }
 
@@ -199,10 +203,24 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   await processAndSave(imageUrl, { ...instructions, pageHost, pageTitle: tab?.title || '' }, settings);
 });
 
-chrome.commands.onCommand.addListener(async (command, tab) => {
+chrome.commands.onCommand.addListener((command, tab) => {
+  // Opening a panel must happen in the shortcut's own turn (a user action), before any await.
+  if (command === 'open-panel') openPanel(tab);
   if (command === 'capture-area') startCapture(tab?.id).catch(() => {});
+  if (command === 'capture-element') startCapture(tab?.id, 0, 'pick.js').catch(() => {});
+  if (command === 'capture-visible') captureVisible(tab?.id).catch(() => {});
   if (command === 'capture-full-page') captureFullPage(tab?.id).catch(() => {});
 });
+
+// The side panel or the popup, as a click on the toolbar icon would open it. The choice is
+// remembered from the settings, since reading them would end the shortcut's turn.
+function openPanel(tab) {
+  if (panelOnActionClick && tab?.windowId != null) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => chrome.action.openPopup().catch(() => {}));
+  } else {
+    chrome.action.openPopup({ windowId: tab?.windowId }).catch(() => {});
+  }
+}
 
 // ---------- Message Handler ----------
 // Content scripts run inside the page's renderer, so they may only trigger the
@@ -260,6 +278,7 @@ const handlers = {
   stopAutoScroll: (msg) => stopAutoScroll(msg.tabId),
 
   startCapture: (msg) => startCapture(msg.tabId, msg.delay),
+  captureElement: (msg) => startCapture(msg.tabId, msg.delay, 'pick.js'),
   captureVisible: (msg) => captureVisible(msg.tabId, msg.delay),
   captureFullPage: (msg) => captureFullPage(msg.tabId),
   // Esc in the panel (where the focus is after clicking its button) stops a full-page capture.
@@ -898,7 +917,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function startCapture(tabId, delaySeconds = 0) {
+// `file`: capture.js draws an area, pick.js picks an element; both end in captureSelection.
+async function startCapture(tabId, delaySeconds = 0, file = 'capture.js') {
   if (!Number.isInteger(tabId)) return { error: 'noTab' };
   await loadSettingsAndLocale();
   const target = { tabId };
@@ -906,7 +926,7 @@ async function startCapture(tabId, delaySeconds = 0) {
     // Also tells us early whether the page can be scripted at all (chrome://, Web Store…).
     const strings = {
       hint: t('captureHint'), capture: t('captureAreaCapture'), copy: t('copyClipboard'), cancel: t('cancel'),
-      copied: t('notifCopied'), copyFailed: t('errorCopyFailed'),
+      copied: t('notifCopied'), copyFailed: t('errorCopyFailed'), pickHint: t('captureElementHint'),
     };
     await chrome.scripting.executeScript({ target, func: (s) => { window.__imagetoolkit_strings = s; }, args: [strings] });
   } catch {
@@ -916,7 +936,7 @@ async function startCapture(tabId, delaySeconds = 0) {
 
   // The caller gets its answer before the delay, so the popup can close and show the page.
   // The delay is capped at 10 s, well inside the 30 s a service worker may sit idle.
-  const inject = () => chrome.scripting.executeScript({ target, files: ['capture.js'] }).catch(() => {});
+  const inject = () => chrome.scripting.executeScript({ target, files: [file] }).catch(() => {});
   const delay = captureDelay(delaySeconds);
   if (delay > 0) {
     countdown(tabId, delay).then(inject);

@@ -227,6 +227,14 @@ function initHeader() {
     if (VIEW_MODE === 'popup') window.close();
   });
 
+  $('btn-capture-element').addEventListener('click', async () => {
+    const delay = parseInt($('capture-delay').value, 10) || 0;
+    const res = await send({ action: 'captureElement', tabId: state.tabId, delay });
+    if (res?.error) { toast(t('errorRestrictedPage'), 'error'); return; }
+    if (delay > 0) toast(`${t('captureElement')} · ${delay}s`, 'info');
+    if (VIEW_MODE === 'popup') window.close();
+  });
+
   $('btn-capture-full').addEventListener('click', async () => {
     const pending = send({ action: 'captureFullPage', tabId: state.tabId });
     // The action popup closes so the page has the keyboard (Esc there cancels); the side panel
@@ -1899,12 +1907,15 @@ function renderCustomPresets() {
 
 function showAbout() {
   $('version-text').textContent = `v${chrome.runtime.getManifest().version}`;
+  // The shortcuts set (chrome://extensions/shortcuts), and a way to change them.
+  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage' };
   chrome.commands?.getAll?.().then((commands) => {
-    const shortcut = commands.find((c) => c.name === 'capture-area')?.shortcut;
-    if (shortcut) {
-      $('shortcut-key').textContent = shortcut;
-      $('shortcut-row').hidden = false;
-    }
+    const rows = commands.filter((c) => c.shortcut && LABELS[c.name]).map((c) => el('p', { class: 'about-shortcut', 'data-command': c.name }, [
+      icon('keyboard'), el('span', { text: t(LABELS[c.name]) }), el('kbd', { text: c.shortcut }),
+    ]));
+    const change = el('button', { class: 'btn btn-ghost btn-sm', id: 'btn-shortcuts', text: t('changeShortcuts'),
+      onclick: () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts', active: true }) });
+    $('shortcut-list').replaceChildren(...rows, change);
   }).catch(() => {});
 }
 

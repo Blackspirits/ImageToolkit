@@ -1070,5 +1070,29 @@
   "settingSearchEngines": {
     "message": "検索エンジン",
     "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "要素をキャプチャ",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "要素をクリックしてキャプチャ · ホイールまたは ↑↓ で大きい／小さい要素へ · Esc でキャンセル",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "ページの要素をキャプチャ",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "ページの表示部分をキャプチャ",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit パネルを開く",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "ショートカットを変更",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

@@ -1071,5 +1071,29 @@
   "settingSearchEngines": {
     "message": "Zoekmachines",
     "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Element vastleggen",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Klik op een element om het vast te leggen · scrollwiel of ↑↓ voor een groter of kleiner · Esc om te annuleren",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Een element van de pagina vastleggen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Het zichtbare deel van de pagina vastleggen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Het ImageToolkit-paneel openen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Sneltoetsen wijzigen",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }
