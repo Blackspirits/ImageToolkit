@@ -140,6 +140,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initTools();
   initSettings();
   initHistory();
+  initRecording();
   initPresetSettings();
   initPreview();
   initSupport();
@@ -162,6 +163,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function onRuntimeMessage(msg) {
   if (msg?.action === 'historyChanged') { renderHistory(); return; }
+  if (msg?.action === 'recordingChanged') { showRecording(msg.recording, msg.maxMs); return; }
   if (msg?.action === 'autoScrollProgressUpdate' && msg.tabId === state.autoScrollTab && state.autoScrolling) {
     setAutoScrollUI(true, msg.pct);
     return;
@@ -1531,6 +1533,7 @@ async function renderHistory() {
     return el('div', { class: 'hist', role: 'listitem', 'data-id': entry.id }, [
       el('button', { class: 'hist-open', title: [entry.title, size, ITK.formatBytes(entry.size)].filter(Boolean).join(' · '), onclick: () => reopenCapture(entry.id) }, [
         el('img', { src, alt: '', loading: 'lazy', decoding: 'async' }),
+        ...(entry.meta?.animation ? [el('span', { class: 'hist-gif', text: 'GIF' })] : []),
         el('span', { class: 'hist-meta' }, [el('span', { class: 'hist-site', text: name }), el('span', { class: 'hist-when', text: `${when(entry.created)} · ${size}` })]),
       ]),
       el('button', { class: 'icon-btn hist-del', title: t('historyDelete'), 'aria-label': `${t('historyDelete')}: ${name}`, onclick: async () => {
@@ -1541,6 +1544,53 @@ async function renderHistory() {
   }));
   $('history-empty').hidden = entries.length > 0;
   $('btn-history-clear').hidden = entries.length === 0;
+}
+
+// ============================================================
+// Recording the tab (GIF)
+// ============================================================
+let recordTimer = null;
+
+function initRecording() {
+  $('btn-record').addEventListener('click', async () => {
+    if ($('btn-record').classList.contains('recording')) { stopRecording(); return; }
+    const delay = parseInt($('capture-delay').value, 10) || 0;
+    const res = await send({ action: 'startRecording', tabId: state.tabId, delay }).catch((err) => ({ error: err.message }));
+    if (res?.error === 'restricted') { toast(t('errorRestrictedPage'), 'error'); return; }
+    if (res?.error === 'busy') return;
+    if (res?.error) { toast(t('recordFailed'), 'error'); return; }
+    if (delay > 0) toast(`${t('recordTab')} · ${delay}s`, 'info');
+    // The popup would sit on the page being recorded; the side panel stays, with a Stop button.
+    if (VIEW_MODE === 'popup') window.close();
+  });
+  $('btn-record-stop').addEventListener('click', stopRecording);
+  send({ action: 'getRecording' }).then((res) => showRecording(res?.recording, res?.maxMs)).catch(() => {});
+}
+
+async function stopRecording() {
+  showRecording(null);
+  const res = await send({ action: 'stopRecording' }).catch((err) => ({ error: err.message }));
+  if (res?.error && res.error !== 'notRecording') toast(t('recordFailed'), 'error');
+  else if (res?.success && VIEW_MODE === 'popup') window.close();
+}
+
+function showRecording(recording, maxMs = 60000) {
+  const on = Boolean(recording?.startedAt);
+  $('record-bar').hidden = !on;
+  const button = $('btn-record');
+  button.classList.toggle('recording', on);
+  button.title = on ? t('recordStop') : t('recordTab');
+  button.setAttribute('aria-pressed', String(on));
+  clearInterval(recordTimer);
+  recordTimer = null;
+  if (!on) return;
+  const clock = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const tick = () => { $('record-time').textContent = `${clock(Date.now() - recording.startedAt)} / ${clock(maxMs)}`; };
+  tick();
+  recordTimer = setInterval(tick, 500);
 }
 
 async function reopenCapture(id) {
@@ -1972,7 +2022,7 @@ function renderCustomPresets() {
 function showAbout() {
   $('version-text').textContent = `v${chrome.runtime.getManifest().version}`;
   // The shortcuts set (chrome://extensions/shortcuts), and a way to change them.
-  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage' };
+  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage', 'record-tab': 'recordTab' };
   chrome.commands?.getAll?.().then((commands) => {
     const rows = commands.filter((c) => c.shortcut && LABELS[c.name]).map((c) => el('p', { class: 'about-shortcut', 'data-command': c.name }, [
       icon('keyboard'), el('span', { text: t(LABELS[c.name]) }), el('kbd', { text: c.shortcut }),

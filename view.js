@@ -24,6 +24,7 @@ const view = {
   height: 0,     // device pixels, all parts together
   whole: false,  // the whole capture in the window (an overview) instead of at the page's size
   capture: null, // { links, sizes, pixelRatio } recorded with the screenshot (for the PDF)
+  animated: false, // a recording (animated GIF): shown and saved as it is, no editing
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -66,8 +67,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   view.width = view.images[0].naturalWidth;
   view.height = view.images.reduce((sum, img) => sum + img.naturalHeight, 0);
   const many = view.parts.length > 1;
+  view.animated = !many && view.parts[0].type === 'image/gif';
   $('info-text').textContent = `${view.width} × ${view.height} px`;
   $('parts-text').textContent = many ? t('partsCount', [String(view.parts.length)]) : '';
+  if (view.animated) showAnimated();
   shots.hidden = false;
   layout();
   new ResizeObserver(() => layout()).observe($('stage'));
@@ -80,6 +83,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 addEventListener('pagehide', (e) => { if (!e.persisted) view.urls.forEach((url) => URL.revokeObjectURL(url)); });
 // Back from the editor: the image may have been annotated there since; show it as it is now.
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+
+// A recording: the GIF plays as it is. Its frames cannot be cropped, annotated, converted or
+// copied (the clipboard takes still images only), so those tools go; Save keeps the file.
+function showAnimated() {
+  $('app').dataset.animated = 'true';
+  for (const id of ['btn-crop', 'btn-annotate', 'view-format', 'btn-copy', 'btn-pdf', 'btn-print']) $(id).hidden = true;
+  document.querySelectorAll('.topbar-actions .tool-sep').forEach((sep) => { sep.hidden = true; });
+  $('viewer-heading').textContent = t('viewerRecording');
+  document.title = t('viewerRecording');
+  const animation = view.capture?.animation;
+  const facts = [];
+  if (animation?.frames > 0) facts.push(t('framesCount', [String(animation.frames)]));
+  if (animation?.duration > 0) facts.push(`${(animation.duration / 1000).toFixed(1)} s`);
+  facts.push(ITK.formatBytes(view.parts[0].size));
+  $('parts-text').textContent = facts.join(' · ');
+}
 
 function showStatus(message, isError = false) {
   const status = $('stage-status');
@@ -101,7 +120,7 @@ function initControls() {
   $('btn-save').addEventListener('click', () => withBusy($('btn-save'), save));
   $('btn-copy').addEventListener('click', () => withBusy($('btn-copy'), copy));
   initPdfPanel();
-  $('btn-print').addEventListener('click', () => { if (view.width) print(); });
+  $('btn-print').addEventListener('click', () => { if (view.width && !view.animated) print(); });
   // Same tab, same image: the editor takes over (and the image stays tied to this tab).
   $('btn-crop').addEventListener('click', () => openEditor(false));
   $('btn-annotate').addEventListener('click', () => openEditor(true));
@@ -131,7 +150,9 @@ function stageBox() {
 function layout() {
   if (!view.width) return;
   const box = stageBox();
-  const pageWidth = view.width / devicePixelRatio, pageHeight = view.height / devicePixelRatio;
+  // Screenshots are in device pixels; a recording was scaled down already and shows as it is.
+  const ratio = view.animated ? 1 : devicePixelRatio;
+  const pageWidth = view.width / ratio, pageHeight = view.height / ratio;
   const fitsAlready = pageWidth <= box.width + 1 && pageHeight <= box.height + 1;
   const scale = view.whole && !fitsAlready ? Math.min(1, box.width / pageWidth, box.height / pageHeight) : Math.min(1, box.width / pageWidth);
   const width = `${Math.max(1, Math.floor(pageWidth * scale))}px`;
@@ -162,6 +183,7 @@ function currentPart() {
 }
 
 function openEditor(annotate) {
+  if (view.animated) return;
   const params = new URLSearchParams(view.params);
   if (annotate) params.set('annotate', '1');
   else params.delete('annotate');
@@ -208,6 +230,7 @@ const withExtension = (name, ext) => name.replace(/\.[a-z0-9]+$/i, '') + ext;
 
 async function save() {
   if (!view.width) return;
+  if (view.animated) { await saveAnimated(); return; }
   try {
     const format = currentFormat();
     const name = fileName(format);
@@ -227,6 +250,23 @@ async function save() {
     const res = await ui.saveBlob(blob, filename, view.settings.saveAs !== false);
     if (res.cancelled) return;
     toast(`${t('notifSavedAs', [view.parts.length > 1 ? 'ZIP' : ITK.formatLabel(format)])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
+  } catch (err) {
+    toast(`${t('errorSaveFailed')}: ${err.message}`, 'error');
+  }
+}
+
+async function saveAnimated() {
+  try {
+    const blob = view.parts[0];
+    const name = ITK.buildFilename('data:,', {
+      format: 'gif', sourceName: 'recording',
+      pageHost: view.params.get('site') || '', pageTitle: view.params.get('title') || '',
+      subfolder: view.settings.subfolder, filenamePattern: view.settings.filenamePattern, filenamePrefix: view.settings.filenamePrefix, filenameTemplate: view.settings.filenameTemplate,
+      cropWidth: view.width, cropHeight: view.height, knownWidth: view.width, knownHeight: view.height,
+    });
+    const res = await ui.saveBlob(blob, name, view.settings.saveAs !== false);
+    if (res.cancelled) return;
+    toast(`${t('notifSavedAs', ['GIF'])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
   } catch (err) {
     toast(`${t('errorSaveFailed')}: ${err.message}`, 'error');
   }
@@ -301,7 +341,7 @@ function usablePdfLinks() {
 }
 
 async function savePdf() {
-  if (!view.width) return;
+  if (!view.width || view.animated) return;
   try {
     const { paper, landscape, links } = pdfOptions();
     const blob = await ITK.pdf.fromImages(view.parts, {
@@ -317,7 +357,7 @@ async function savePdf() {
 }
 
 async function copy() {
-  if (!view.width) return;
+  if (!view.width || view.animated) return;
   const index = currentPart();
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': encode('png', index) })]);

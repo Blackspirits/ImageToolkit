@@ -15,7 +15,8 @@
     "clipboardWrite",
     "declarativeNetRequestWithHostAccess",
     "scripting",
-    "sidePanel"
+    "sidePanel",
+    "tabCapture"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -77,6 +78,9 @@
     },
     "capture-full-page": {
       "description": "__MSG_cmdCaptureFullPage__"
+    },
+    "record-tab": {
+      "description": "__MSG_cmdRecordTab__"
     }
   }
 }

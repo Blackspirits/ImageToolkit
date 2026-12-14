@@ -87,6 +87,7 @@ async function buildContextMenus() {
   add({ id: 'action-capture-element', title: t('captureElement'), contexts: ['action'] });
   add({ id: 'action-capture-visible', title: t('captureVisible'), contexts: ['action'] });
   add({ id: 'action-capture-full', title: t('captureFullPage'), contexts: ['action'] });
+  add({ id: 'action-record', title: (await recordingState()) ? t('recordStop') : t('recordTab'), contexts: ['action'] });
 }
 
 // 2.3.5 and earlier passed the image to the editor through chrome.storage.local and only
@@ -183,6 +184,7 @@ async function onMenuClick(info, tab) {
   if (id === 'action-capture-element') { startCapture(tab?.id, 0, 'pick.js').catch(() => {}); return; }
   if (id === 'action-capture-visible') { captureVisible(tab?.id).catch(() => {}); return; }
   if (id === 'action-capture-full') { captureFullPage(tab?.id).catch(() => {}); return; }
+  if (id === 'action-record') { toggleRecording(tab?.id).catch(() => {}); return; }
 
   const imageUrl = (info.mediaType === 'image' && info.srcUrl) || await imageAtPointer(tab, info.frameId);
   if (!imageUrl) {
@@ -249,6 +251,7 @@ chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'capture-element') startCapture(tab?.id, 0, 'pick.js').catch(() => {});
   if (command === 'capture-visible') captureVisible(tab?.id).catch(() => {});
   if (command === 'capture-full-page') captureFullPage(tab?.id).catch(() => {});
+  if (command === 'record-tab') toggleRecording(tab?.id).catch(() => {});
 });
 
 // The side panel or the popup, as a click on the toolbar icon would open it. The choice is
@@ -321,6 +324,10 @@ const handlers = {
   openFromHistory: async (msg) => openFromHistory(msg.id, Number.isInteger(msg.tabId) ? await chrome.tabs.get(msg.tabId).catch(() => null) : null),
   captureVisible: (msg) => captureVisible(msg.tabId, msg.delay),
   captureFullPage: (msg) => captureFullPage(msg.tabId),
+  startRecording: (msg) => startRecording(msg.tabId, msg.delay),
+  stopRecording: (msg) => stopRecording({ discard: msg.discard === true }),
+  getRecording: async () => ({ recording: await recordingState(), maxMs: RECORD_MAX_MS }),
+  recordTick: (msg) => recordTick(msg),
   // Esc in the panel (where the focus is after clicking its button) stops a full-page capture.
   cancelFullPage: () => { fullPageCancelled = true; return { success: true }; },
   openEditor: (msg) => openEditor(msg.imageUrl, { site: msg.site, title: msg.title }).then(() => ({ success: true })),
@@ -577,8 +584,8 @@ async function ensureOffscreen() {
   if (!offscreenCreating) {
     offscreenCreating = chrome.offscreen.createDocument({
       url: 'offscreen.html',
-      reasons: [chrome.offscreen.Reason.BLOBS, chrome.offscreen.Reason.CLIPBOARD],
-      justification: 'Canvas-based image conversion and clipboard fallback',
+      reasons: [chrome.offscreen.Reason.BLOBS, chrome.offscreen.Reason.CLIPBOARD, chrome.offscreen.Reason.USER_MEDIA],
+      justification: 'Canvas-based image conversion, clipboard fallback and recording the tab as a GIF',
     }).catch((err) => {
       if (!err.message?.includes('Only a single offscreen')) throw err;
     });
@@ -993,8 +1000,12 @@ async function countdown(tabId, seconds) {
     chrome.action.setBadgeText({ tabId, text: String(left) }).catch(() => {});
     await sleep(1000);
   }
-  chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+  clearTabBadge(tabId);
 }
+
+// Without text, the tab's own badge goes and the global one shows again (a recording's clock);
+// an empty text would hide it on that tab.
+const clearTabBadge = (tabId) => chrome.action.setBadgeText({ tabId }).catch(() => {});
 
 // Chrome allows two captureVisibleTab calls per second for the whole extension. Every capture
 // (area, visible, full page) reserves its slot before waiting, so concurrent callers queue up
@@ -1328,7 +1339,7 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     if (session) offscreenRequest({ action: 'fullpage-cancel', session }, 5000).catch(() => {});
     if (prepared) await run(fullPageRestore).catch(() => {});
     watch?.stop();
-    chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {});
+    clearTabBadge(tabId);
     fullPageBusy = false;
   }
 }
@@ -1611,6 +1622,162 @@ async function forgetTabHandoff(tabId) {
 chrome.tabs.onRemoved.addListener((tabId) => { forgetTabHandoff(tabId); });
 chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && !HANDOFF_PAGES.some((page) => info.url.startsWith(page))) forgetTabHandoff(tabId);
+});
+
+// ---------- Recording the tab (animated GIF) ----------
+// Tab capture gives the tab's own video (smooth, and it goes on in the background); it needs the
+// user to have invoked the extension on that tab (toolbar icon, shortcut, menu). Without it, the
+// recording is made of screenshots, as fast as Chrome allows them (about two a second), while
+// the tab is in front. The offscreen document encodes the GIF as frames come and reports every
+// second (recordTick), which also keeps this worker awake; the state is in session storage in
+// case the worker restarts anyway.
+const RECORD_MAX_MS = 60 * 1000;
+const RECORD_FPS = 10;
+const RECORD_MAX_SIZE = 960;
+const RECORD_STATE = 'recording';
+let recording;            // { tabId, windowId, startedAt, mode: 'tab' | 'shots', site, title } or null
+let recordStarting = false;
+let recordStopping = null;
+let shotsRunning = false;
+
+async function recordingState() {
+  if (recording !== undefined) return recording;
+  const { [RECORD_STATE]: saved } = await chrome.storage.session.get(RECORD_STATE).catch(() => ({}));
+  recording = saved || null;
+  return recording;
+}
+
+async function setRecording(value) {
+  recording = value;
+  if (value) await chrome.storage.session.set({ [RECORD_STATE]: value }).catch(() => {});
+  else await chrome.storage.session.remove(RECORD_STATE).catch(() => {});
+  chrome.contextMenus.update('action-record', { title: value ? t('recordStop') : t('recordTab') }, () => void chrome.runtime.lastError);
+  chrome.runtime.sendMessage({ action: 'recordingChanged', recording: value, maxMs: RECORD_MAX_MS }).catch(() => {});
+  showRecordingBadge();
+}
+
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function showRecordingBadge() {
+  if (recording) {
+    chrome.action.setBadgeBackgroundColor({ color: '#d20f39' }).catch(() => {});
+    chrome.action.setBadgeText({ text: clock(Date.now() - recording.startedAt) }).catch(() => {});
+    chrome.action.setTitle({ title: t('recordingTitle') }).catch(() => {});
+  } else {
+    chrome.action.setBadgeText({ text: '' }).catch(() => {});
+    chrome.action.setTitle({ title: t('extName') }).catch(() => {});
+  }
+}
+
+async function toggleRecording(tabId) {
+  return (await recordingState()) ? stopRecording() : startRecording(tabId);
+}
+
+async function startRecording(tabId, delaySeconds = 0) {
+  if (!Number.isInteger(tabId)) return { error: 'noTab' };
+  if (recordStarting || recordStopping || await recordingState()) return { error: 'busy' };
+  await loadSettingsAndLocale();
+  const tab = await chrome.tabs.get(tabId).catch(() => null);
+  // A page that cannot be scripted (chrome://, the Web Store…) cannot be captured either.
+  const scriptable = tab && await chrome.scripting.executeScript({ target: { tabId }, func: () => true }).then(() => true, () => false);
+  if (!scriptable) {
+    notify(t('errorRestrictedPage'), { error: true });
+    return { error: 'restricted' };
+  }
+  recordStarting = true;
+  const begin = async () => {
+    try {
+      await beginRecording(tab);
+    } catch (err) {
+      notify(`${t('recordFailed')}: ${err.message}`, { error: true });
+      chrome.runtime.sendMessage({ action: 'recordingChanged', recording: null, error: err.message }).catch(() => {});
+    } finally {
+      recordStarting = false;
+    }
+  };
+  const delay = captureDelay(delaySeconds);
+  if (delay > 0) {
+    countdown(tabId, delay).then(begin);
+    return { success: true, delay };
+  }
+  await begin();
+  const state = await recordingState();
+  return state ? { success: true, mode: state.mode } : { error: 'failed' };
+}
+
+async function beginRecording(tab) {
+  let streamId = null;
+  try { streamId = await chrome.tabCapture.getMediaStreamId({ targetTabId: tab.id }); } catch { /* not invoked on this tab: screenshots */ }
+  const options = { action: 'record-start', maxWidth: RECORD_MAX_SIZE, maxHeight: RECORD_MAX_SIZE, fps: RECORD_FPS };
+  let mode = 'tab';
+  try {
+    if (!streamId) throw new Error('no tab capture');
+    await offscreenRequest({ ...options, streamId }, 15000);
+  } catch {
+    mode = 'shots';
+    await offscreenRequest({ ...options, streamId: null }, 15000);
+  }
+  await setRecording({ tabId: tab.id, windowId: tab.windowId, startedAt: Date.now(), mode, site: hostOf(tab.url), title: tab.title || '' });
+  if (mode === 'shots') recordShots(recording);
+}
+
+// Screenshots while the tab is in front (captureVisibleTab shoots whatever is in front).
+async function recordShots(rec) {
+  if (shotsRunning) return;
+  shotsRunning = true;
+  try {
+    while (recording && recording.startedAt === rec.startedAt) {
+      if (!(await isFrontTab(rec.tabId, rec.windowId))) { await sleep(300); continue; }
+      const dataUrl = await captureTab(rec.windowId).catch(() => null);
+      const at = Date.now();
+      if (!dataUrl || !recording || recording.startedAt !== rec.startedAt) continue;
+      // The tab may have gone to the back while the screenshot waited for its turn.
+      if (!(await isFrontTab(rec.tabId, rec.windowId))) continue;
+      await offscreenRequest({ action: 'record-frame', dataUrl, at }, 15000).catch(() => {});
+    }
+  } finally {
+    shotsRunning = false;
+  }
+}
+
+async function recordTick(msg) {
+  const rec = await recordingState();
+  if (!rec) {
+    // The offscreen document records with nobody waiting for it (the state was lost): drop it.
+    if (!recordStarting && !recordStopping) offscreenRequest({ action: 'record-stop', discard: true }, 15000).catch(() => {});
+    return { success: true };
+  }
+  showRecordingBadge();
+  if (msg.ended || Date.now() - rec.startedAt >= RECORD_MAX_MS) stopRecording();
+  else if (rec.mode === 'shots') recordShots(rec);
+  return { success: true };
+}
+
+// The GIF opens in the viewer, next to the tab it was recorded from (and is kept in the history).
+async function stopRecording({ discard = false } = {}) {
+  if (recordStopping) return recordStopping;
+  const rec = await recordingState();
+  if (!rec) return { error: 'notRecording' };
+  recordStopping = (async () => {
+    await setRecording(null);
+    const res = await offscreenRequest({ action: 'record-stop', discard }, 120000).catch((err) => ({ error: err.message }));
+    if (discard) return { success: true };
+    if (res.error || !res.key) {
+      notify(`${t('recordFailed')}${res.error ? `: ${res.error}` : ''}`, { error: true });
+      return { error: res.error || 'empty' };
+    }
+    const opener = await chrome.tabs.get(rec.tabId).catch(() => null);
+    await openHandoffPage('view.html', res.key, { site: rec.site, title: rec.title, capture: true, opener });
+    return { success: true, frames: res.frames, duration: res.duration, size: res.size, width: res.width, height: res.height };
+  })().finally(() => { recordStopping = null; });
+  return recordStopping;
+}
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if ((await recordingState())?.tabId === tabId) stopRecording();
 });
 
 function openReverseSearch(engineId, imageUrl, tab) {

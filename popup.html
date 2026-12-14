@@ -62,6 +62,8 @@
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15.5h6"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
     <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
     <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></symbol>
   </svg>
 
@@ -69,7 +71,7 @@
     <!-- ====== HEADER ====== -->
     <header class="header">
       <div class="brand">
-        <img src="icons/icon48.png" alt="" class="brand-logo" width="30" height="30">
+        <img src="icons/icon48.png" alt="" class="brand-logo" width="28" height="28">
         <div class="brand-text">
           <h1 class="brand-title" data-i18n="extShortName">ImageToolkit</h1>
           <p class="brand-sub" id="brand-sub" data-i18n="popupSubtitle">Convert · Download · Resize · Optimize</p>
@@ -81,6 +83,7 @@
           <button id="btn-capture-element" class="icon-btn" data-i18n-title="captureElement" title="Capture an element"><svg class="i"><use href="#i-element"/></svg></button>
           <button id="btn-capture-visible" class="icon-btn" data-i18n-title="captureVisible" title="Capture visible page"><svg class="i"><use href="#i-monitor"/></svg></button>
           <button id="btn-capture-full" class="icon-btn" data-i18n-title="captureFullPage" title="Capture full page"><svg class="i"><use href="#i-fullpage"/></svg></button>
+          <button id="btn-record" class="icon-btn" data-i18n-title="recordTab" title="Record the tab (GIF)"><svg class="i"><use href="#i-record"/></svg></button>
           <label class="delay-select" data-i18n-title="titleCaptureDelay" title="Capture delay">
             <svg class="i i-sm"><use href="#i-timer"/></svg>
             <select id="capture-delay" data-i18n-aria="titleCaptureDelay" aria-label="Capture delay">
@@ -92,6 +95,14 @@
         <button id="btn-support" class="icon-btn icon-btn-heart" data-i18n-title="supportTitle" title="Support ImageToolkit" aria-haspopup="dialog"><svg class="i"><use href="#i-heart"/></svg></button>
       </div>
     </header>
+
+    <div id="record-bar" class="record-bar" role="status" hidden>
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span data-i18n="recordingNow">Recording</span>
+      <span id="record-time" class="rec-time">0:00</span>
+      <span class="spacer"></span>
+      <button id="btn-record-stop" class="btn btn-sm rec-stop"><svg class="i i-sm"><use href="#i-stop"/></svg><span data-i18n="recordStop">Stop recording</span></button>
+    </div>
 
     <nav class="tabs" role="tablist">
       <button class="tab active" role="tab" id="tab-btn-images" aria-controls="tab-images" aria-selected="true" data-tab="images"><svg class="i i-sm"><use href="#i-image"/></svg><span data-i18n="tabImages">Images</span><span class="tab-badge" id="tab-count"></span></button>
