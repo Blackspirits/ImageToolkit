@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "비율 잠금"
   },
-  "titleSearchSimilar": {
-    "message": "유사 이미지 검색 (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "캡처 지연"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "드래그하여 영역 선택 · 스크롤하여 더 선택 · Esc로 취소"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens 검색"
-  },
-  "settingGoogleLensHint": {
-    "message": "이미지 URL에 대해 사용자가 실행하는 Google Lens 검색을 허용합니다"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens 검색이 설정에서 비활성화되어 있습니다"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens에는 원격 이미지 URL이 필요합니다"
   },
   "cmdCaptureArea": {
     "message": "페이지 영역 캡처",
@@ -987,5 +972,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "용지",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "레터",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "전체 이미지",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "방향",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "세로",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "가로",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "클릭 가능한 링크",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "캡처의 링크 $COUNT$개",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "이 캡처에는 링크가 없습니다",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "PDF 저장",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "관련 이미지만: 로고, 아이콘, 아바타, 광고 숨기기 ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "변환할 형식만",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "다른 형식은 그대로 저장됩니다",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "$ENGINE$(으)로 검색",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "이 이미지 검색",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "이미지 검색에는 웹 이미지(http 또는 https)가 필요합니다",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "설정에서 이미지 역검색이 꺼져 있습니다",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "이미지 역검색",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "선택한 검색 엔진으로 이미지 주소를 엽니다(클릭할 때만)",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "검색 엔진",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "요소 캡처",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "요소를 클릭해 캡처 · 휠 또는 ↑↓로 더 큰/작은 요소 선택 · Esc로 취소",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "페이지의 요소 캡처",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "페이지의 보이는 부분 캡처",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit 패널 열기",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "단축키 변경",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

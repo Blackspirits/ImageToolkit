@@ -25,12 +25,17 @@ const DEFAULT_SETTINGS = {
   locale: 'auto',
   openAsSidePanel: true,
   enableGoogleLens: false,
+  searchEngines: ['lens'],
   subfolder: '',
   filenamePattern: 'original',
   filenamePrefix: 'img_',
   filenameTemplate: '{name}',
   convertOnDl: 'none',
+  convertOnDlFrom: null,  // source types "Convert on download" applies to (null: all of them)
   zipDefault: false,
+  pdfPaper: 'a4',         // 'a4' | 'letter' | 'image' (the whole image, one tall page per part)
+  pdfLandscape: false,
+  pdfLinks: true,         // the page's links stay clickable in the PDF
 };
 
 // ---------- Settings ----------
@@ -51,7 +56,9 @@ async function buildContextMenus() {
   await chrome.contextMenus.removeAll();
 
   const add = (props) => chrome.contextMenus.create(props, () => void chrome.runtime.lastError);
-  const image = { contexts: ['image'] };
+  // Also where Chrome sees no image (a picture under a transparent layer, a CSS background):
+  // the image under the pointer is then looked up when an item is chosen.
+  const image = { contexts: ['image', 'page', 'link', 'frame'] };
 
   add({ id: 'imagetoolkit-parent', title: t('menuParent'), ...image });
   const formats = await ITK.encodableFormats();
@@ -65,11 +72,18 @@ async function buildContextMenus() {
   add({ id: 'custom-resize', title: t('menuCustomResize'), parentId: 'imagetoolkit-parent', ...image });
   if (settings.enableGoogleLens) {
     add({ id: 'sep-3', type: 'separator', parentId: 'imagetoolkit-parent', ...image });
-    add({ id: 'google-lens', title: t('titleSearchSimilar'), parentId: 'imagetoolkit-parent', ...image });
+    const engines = ITK.searchEnginesOf(settings);
+    if (engines.length === 1) {
+      add({ id: `search-${engines[0].id}`, title: t('menuSearchWith', [engines[0].name]), parentId: 'imagetoolkit-parent', ...image });
+    } else {
+      add({ id: 'search-parent', title: t('menuSearchImage'), parentId: 'imagetoolkit-parent', ...image });
+      engines.forEach((engine) => add({ id: `search-${engine.id}`, title: engine.name, parentId: 'search-parent', ...image }));
+    }
   }
 
   // Right-click on the toolbar icon
   add({ id: 'action-capture-area', title: t('titleCapture'), contexts: ['action'] });
+  add({ id: 'action-capture-element', title: t('captureElement'), contexts: ['action'] });
   add({ id: 'action-capture-visible', title: t('captureVisible'), contexts: ['action'] });
   add({ id: 'action-capture-full', title: t('captureFullPage'), contexts: ['action'] });
 }
@@ -138,8 +152,10 @@ chrome.runtime.onStartup.addListener(() => {
   initializeExtensionRuntime().catch(() => {});
 });
 
+let panelOnActionClick = true;
 function applySidePanelBehavior(settings) {
   const openAsPanel = settings.openAsSidePanel !== false;
+  panelOnActionClick = openAsPanel;
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: openAsPanel }).catch(() => {});
 }
 
@@ -150,27 +166,31 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   applySidePanelBehavior(next);
 
   const localeChanged = (prev.locale || 'auto') !== (next.locale || 'auto');
-  const lensChanged = !!prev.enableGoogleLens !== !!next.enableGoogleLens;
+  const lensChanged = !!prev.enableGoogleLens !== !!next.enableGoogleLens
+    || JSON.stringify(prev.searchEngines || null) !== JSON.stringify(next.searchEngines || null);
   if (localeChanged || lensChanged) buildContextMenus().catch(() => {});
 });
 
 // ---------- Context Menu Click Handler ----------
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+chrome.contextMenus.onClicked.addListener((info, tab) => { onMenuClick(info, tab); });
+
+async function onMenuClick(info, tab) {
   const settings = await loadSettingsAndLocale();
   const id = String(info.menuItemId);
 
   if (id === 'action-capture-area') { startCapture(tab?.id).catch(() => {}); return; }
+  if (id === 'action-capture-element') { startCapture(tab?.id, 0, 'pick.js').catch(() => {}); return; }
   if (id === 'action-capture-visible') { captureVisible(tab?.id).catch(() => {}); return; }
   if (id === 'action-capture-full') { captureFullPage(tab?.id).catch(() => {}); return; }
 
-  const imageUrl = info.srcUrl;
+  const imageUrl = (info.mediaType === 'image' && info.srcUrl) || await imageAtPointer(tab, info.frameId);
   if (!imageUrl) {
     notify(t('errorNoImage'), { error: true });
     return;
   }
 
   if (id === 'custom-resize') { openEditor(imageUrl, { site: hostOf(tab?.url), title: tab?.title || '', opener: tab }); return; }
-  if (id === 'google-lens') { openGoogleLens(imageUrl, tab); return; }
+  if (id.startsWith('search-')) { openReverseSearch(id.slice(7), imageUrl, tab); return; }
   if (id === 'copy-to-clipboard') { await copyImageUrl(imageUrl, tab?.id, settings); return; }
 
   // The page the image was saved from, for {site} and {title} in filename templates.
@@ -184,13 +204,61 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     instructions = { format: 'jpeg', resizeWidth: 1080 };
   }
 
-  await processAndSave(imageUrl, { ...instructions, pageHost, pageTitle: tab?.title || '' }, settings);
-});
+  return processAndSave(imageUrl, { ...instructions, pageHost, pageTitle: tab?.title || '' }, settings);
+}
 
-chrome.commands.onCommand.addListener(async (command, tab) => {
+// The image under the point the frame was right-clicked at (hook.js), through layers above it.
+async function imageAtPointer(tab, frameId = 0) {
+  if (!Number.isInteger(tab?.id)) return null;
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id, frameIds: [Number.isInteger(frameId) ? frameId : 0] }, func: imageUnderPointer,
+    });
+    const url = result?.result;
+    return typeof url === 'string' && ITK.isFetchableImageSrc(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// Runs in the page (isolated world, next to hook.js). Self-contained.
+function imageUnderPointer() {
+  const point = globalThis.__imagetoolkitPointer;
+  if (!point || Date.now() - point.at > 5 * 60 * 1000) return null;
+  const absolute = (url) => { try { return new URL(url, document.baseURI).href; } catch { return null; } };
+  const cssUrl = (value) => { const m = /url\(\s*(['"]?)(.*?)\1\s*\)/.exec(value || ''); return m ? absolute(m[2]) : null; };
+  // Every element at that point, from the top layer down: the first picture found wins.
+  for (const el of document.elementsFromPoint(point.x, point.y)) {
+    if (el instanceof HTMLImageElement && (el.currentSrc || el.src)) return el.currentSrc || el.src;
+    if (el instanceof SVGImageElement && el.href?.baseVal) return absolute(el.href.baseVal);
+    if (el instanceof HTMLVideoElement && el.poster) return el.poster;
+    if (el instanceof HTMLInputElement && el.type === 'image' && el.src) return el.src;
+    for (const pseudo of [null, '::before', '::after']) {
+      const url = cssUrl(getComputedStyle(el, pseudo).backgroundImage);
+      if (url) return url;
+    }
+  }
+  return null;
+}
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  // Opening a panel must happen in the shortcut's own turn (a user action), before any await.
+  if (command === 'open-panel') openPanel(tab);
   if (command === 'capture-area') startCapture(tab?.id).catch(() => {});
+  if (command === 'capture-element') startCapture(tab?.id, 0, 'pick.js').catch(() => {});
+  if (command === 'capture-visible') captureVisible(tab?.id).catch(() => {});
   if (command === 'capture-full-page') captureFullPage(tab?.id).catch(() => {});
 });
+
+// The side panel or the popup, as a click on the toolbar icon would open it. The choice is
+// remembered from the settings, since reading them would end the shortcut's turn.
+function openPanel(tab) {
+  if (panelOnActionClick && tab?.windowId != null) {
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => chrome.action.openPopup().catch(() => {}));
+  } else {
+    chrome.action.openPopup({ windowId: tab?.windowId }).catch(() => {});
+  }
+}
 
 // ---------- Message Handler ----------
 // Content scripts run inside the page's renderer, so they may only trigger the
@@ -248,6 +316,7 @@ const handlers = {
   stopAutoScroll: (msg) => stopAutoScroll(msg.tabId),
 
   startCapture: (msg) => startCapture(msg.tabId, msg.delay),
+  captureElement: (msg) => startCapture(msg.tabId, msg.delay, 'pick.js'),
   captureVisible: (msg) => captureVisible(msg.tabId, msg.delay),
   captureFullPage: (msg) => captureFullPage(msg.tabId),
   // Esc in the panel (where the focus is after clicking its button) stops a full-page capture.
@@ -589,6 +658,7 @@ async function fetchImageBlob(imageUrl, { signal, maxBytes = MAX_FETCH_BYTES, co
 
     const blob = await readBodyCapped(response, maxBytes, alive);
     if (!blob.size) throw new Error('Empty response');
+    blob.serverName = serverFileName(response, imageUrl);
     return blob;
   } catch (err) {
     const failure = timedOut ? new Error('Download timed out') : err;
@@ -599,6 +669,18 @@ async function fetchImageBlob(imageUrl, { signal, maxBytes = MAX_FETCH_BYTES, co
     clearTimeout(idle);
     signal?.removeEventListener('abort', stop);
   }
+}
+
+// The name the server gives the file: Content-Disposition, or the URL a redirect ended on when
+// it names the picture better than the one asked for (/download?id=5 → /photos/cat.jpg).
+function serverFileName(response, imageUrl) {
+  const announced = ITK.parseContentDisposition(response.headers.get('content-disposition'));
+  if (announced) return announced.slice(0, 200);
+  if (response.url && response.url !== imageUrl && !ITK.isOpaqueName(ITK.nameFromUrl(response.url))
+    && ITK.isOpaqueName(ITK.nameFromUrl(imageUrl))) {
+    return ITK.nameFromUrl(response.url).slice(0, 200);
+  }
+  return '';
 }
 
 // Reads the body chunk by chunk and stops as soon as it passes the cap, so a server
@@ -639,27 +721,52 @@ function blobToDataUrl(blob) {
 
 // "Original" downloads must keep the exact bytes (GIF animation, SVG vectors, JPEG quality),
 // so they bypass the canvas pipeline and take the extension from the real content type.
-async function fetchOriginal(imageUrl) {
-  const blob = await fetchImageBlob(imageUrl);
+// What a downloaded file really is: content first (servers mislabel files), then the declared
+// type, then the URL's extension — except for HTML, which is an error or login page, never an image.
+async function blobImageType(blob, imageUrl) {
   const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
   const mime = (blob.type || '').split(';')[0].trim().toLowerCase();
-  // Content first (servers mislabel files), then the declared type, then the URL's
-  // extension — except for HTML, which is an error or login page, never an image.
-  const format = ITK.sniffImageType(head)
+  return ITK.sniffImageType(head)
     || (ITK.looksLikeSvg(await blob.slice(0, 2048).text()) ? 'svg' : null)
     || ITK.mimeToType(mime)
     || (mime !== 'text/html' ? ITK.extensionToType(imageUrl) : null);
-  if (!format) throw new Error('Unsupported image type');
+}
 
-  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format };
+async function fetchOriginal(imageUrl) {
+  const blob = await fetchImageBlob(imageUrl);
+  const format = await blobImageType(blob, imageUrl);
+  if (!format) throw new Error('Unsupported image type');
+  return { dataUrl: await blobToDataUrl(blob), originalSize: blob.size, newSize: blob.size, format, serverName: blob.serverName || '' };
 }
 
 // ---------- Processing ----------
+// The original bytes, when encoding would change nothing but lose quality: the image is asked
+// for in its own format at its own size, or is a type "Convert on download" leaves alone
+// (`convertFrom`). Otherwise null, and the image is encoded.
+async function keptOriginal(blob, imageUrl, instructions) {
+  if (ITK.SIZE_KEYS.some((key) => instructions[key] != null)) return null;
+  const type = await blobImageType(blob, imageUrl);
+  if (!type) return null;
+  const target = instructions.format === 'jpeg' ? 'jpg' : instructions.format;
+  const converted = !Array.isArray(instructions.convertFrom)
+    || instructions.convertFrom.includes(ITK.KNOWN_TYPES.includes(type) ? type : 'other');
+  if (type !== target && converted) return null;
+  const dataUrl = await blobToDataUrl(blob);
+  // Its size, as an encoded copy reports it, for names built from {width} and {height}.
+  const size = await offscreenRequest({ action: 'image-size', dataUrl }, 15000).catch(() => null);
+  return {
+    dataUrl, originalSize: blob.size, newSize: blob.size, format: type, kept: true, serverName: blob.serverName || '',
+    ...(size?.width ? { width: size.width, height: size.height } : {}),
+  };
+}
+
 async function processImage(imageUrl, instructions) {
   const blob = await fetchImageBlob(imageUrl);
+  const kept = await keptOriginal(blob, imageUrl, instructions);
+  if (kept) return kept;
   const dataUrl = await blobToDataUrl(blob);
   const result = await offscreenRequest({ action: 'offscreen-process', imageDataUrl: dataUrl, instructions });
-  return { ...result, originalSize: blob.size };
+  return { ...result, originalSize: blob.size, serverName: blob.serverName || '' };
 }
 
 // Format Advisor: one download and one decode, then every format is encoded from
@@ -703,21 +810,22 @@ async function processAndSave(imageUrl, rawInstructions, settings) {
     // Name the file after the format actually produced (e.g. AVIF falls back to WebP).
     const filename = ITK.buildFilename(imageUrl, {
       ...instructions,
+      serverName: result.serverName,
       format: result.format,
       knownWidth: result.width || instructions.knownWidth,
       knownHeight: result.height || instructions.knownHeight,
     });
 
     // Batch downloads pass saveAs: false so they never open one dialog per image.
-    const downloadId = await triggerDownload(result.dataUrl, filename, instructions.saveAs ?? settings.saveAs);
-    if (downloadId == null) return { cancelled: true, filename };
+    const saved = await downloadFile(result.dataUrl, filename, instructions.saveAs ?? settings.saveAs);
+    if (saved.downloadId == null) return { cancelled: true, filename: saved.filename };
 
     if (settings.showNotification && !instructions.silent) {
       showSaveNotification(result.originalSize, result.newSize, result.format);
     }
 
     const { dataUrl, ...meta } = result;
-    return { success: true, filename, ...meta };
+    return { success: true, ...meta, filename: saved.filename };
   } catch (err) {
     if (!instructions.silent) notify(`${t('errorSaveFailed')}: ${err.message}`, { error: true });
     return { error: err.message };
@@ -809,7 +917,7 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 
 // Resolves with the download id once Chrome has accepted the download, or with null
 // when the user closed the Save As dialog. Anything else is an error.
-function triggerDownload(url, filename, saveAs = true) {
+function startDownload(url, filename, saveAs) {
   return new Promise((resolve, reject) => {
     chrome.downloads.download({ url, filename, saveAs, conflictAction: 'uniquify' }, (downloadId) => {
       const error = chrome.runtime.lastError;
@@ -824,12 +932,31 @@ function triggerDownload(url, filename, saveAs = true) {
   });
 }
 
+// Chrome refuses names the system cannot write (accented letters on a Linux desktop without a
+// UTF-8 locale): the same name without accents, then a plain one, rather than no file at all.
+// Resolves { downloadId, filename } with the name really used; downloadId is null if cancelled.
+async function downloadFile(url, filename, saveAs = true) {
+  const names = [...new Set([filename, ITK.asciiFilename(filename)])];
+  for (let i = 0; ; i++) {
+    try {
+      return { downloadId: await startDownload(url, names[i], saveAs), filename: names[i] };
+    } catch (err) {
+      if (!/invalid filename/i.test(err.message) || i === names.length - 1) throw err;
+    }
+  }
+}
+
+async function triggerDownload(url, filename, saveAs = true) {
+  return (await downloadFile(url, filename, saveAs)).downloadId;
+}
+
 // ---------- Capture ----------
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function startCapture(tabId, delaySeconds = 0) {
+// `file`: capture.js draws an area, pick.js picks an element; both end in captureSelection.
+async function startCapture(tabId, delaySeconds = 0, file = 'capture.js') {
   if (!Number.isInteger(tabId)) return { error: 'noTab' };
   await loadSettingsAndLocale();
   const target = { tabId };
@@ -837,7 +964,7 @@ async function startCapture(tabId, delaySeconds = 0) {
     // Also tells us early whether the page can be scripted at all (chrome://, Web Store…).
     const strings = {
       hint: t('captureHint'), capture: t('captureAreaCapture'), copy: t('copyClipboard'), cancel: t('cancel'),
-      copied: t('notifCopied'), copyFailed: t('errorCopyFailed'),
+      copied: t('notifCopied'), copyFailed: t('errorCopyFailed'), pickHint: t('captureElementHint'),
     };
     await chrome.scripting.executeScript({ target, func: (s) => { window.__imagetoolkit_strings = s; }, args: [strings] });
   } catch {
@@ -847,7 +974,7 @@ async function startCapture(tabId, delaySeconds = 0) {
 
   // The caller gets its answer before the delay, so the popup can close and show the page.
   // The delay is capped at 10 s, well inside the 30 s a service worker may sit idle.
-  const inject = () => chrome.scripting.executeScript({ target, files: ['capture.js'] }).catch(() => {});
+  const inject = () => chrome.scripting.executeScript({ target, files: [file] }).catch(() => {});
   const delay = captureDelay(delaySeconds);
   if (delay > 0) {
     countdown(tabId, delay).then(inject);
@@ -967,7 +1094,11 @@ async function captureSelection(tab, message, frameId = 0) {
     const { dataUrl: cropped } = await offscreenRequest({ action: 'offscreen-crop', dataUrl, rect: crop }, 15000);
     if (!cropped || !cropped.startsWith('data:image/')) throw new Error('Crop failed');
     if (copy) return { success: true, dataUrl: cropped };
-    await openViewer(cropped, { site: hostOf(tab.url), title: tab.title || '', opener: tab });
+    const width = Math.round(crop.width), height = Math.round(crop.height);
+    const links = placeLinks((await linksOnScreen(tab.id)).links, {
+      originX: rect.x - scrollX, originY: rect.y - scrollY, scale: px, width, height,
+    });
+    await openViewer(cropped, { site: hostOf(tab.url), title: tab.title || '', opener: tab }, { links, pixelRatio: px, width, height });
     return { success: true };
   } catch (err) {
     await loadSettingsAndLocale();
@@ -993,7 +1124,15 @@ async function captureVisible(tabId, delaySeconds = 0) {
     watch = watchTab(tabId, tab.windowId);
     const dataUrl = await captureTab(tab.windowId);
     if (watch.changed || !(await isFrontTab(tabId, tab.windowId)) || watch.changed) throw tabChanged();
-    await openViewer(dataUrl, { site: hostOf(tab.url), title: tab.title || '', opener: tab });
+    // The page's links, for a PDF with clickable links (none on pages scripts cannot reach).
+    const seen = await linksOnScreen(tabId);
+    let capture = null;
+    const size = seen.innerWidth ? await offscreenRequest({ action: 'image-size', dataUrl }, 15000).catch(() => null) : null;
+    if (size?.width) {
+      const px = size.width / seen.innerWidth;
+      capture = { links: placeLinks(seen.links, { originX: 0, originY: 0, scale: px, width: size.width, height: size.height }), pixelRatio: px, width: size.width, height: size.height };
+    }
+    await openViewer(dataUrl, { site: hostOf(tab.url), title: tab.title || '', opener: tab }, capture);
     return { success: true };
   } catch (err) {
     await loadSettingsAndLocale();
@@ -1081,6 +1220,8 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
     const startY = region ? Math.max(0, region.y) : 0;
     const first = await shoot(startY, Boolean(region));
     if (!first) return { cancelled: true };
+    // The page's links where they stand now, for a PDF with clickable links.
+    const rawLinks = (await run(pageLinks).catch(() => null))?.links || [];
     const size = await offscreenRequest({ action: 'image-size', dataUrl: first.dataUrl }, 15000);
     const px = size.width / page.innerWidth;                         // device pixels per CSS pixel
     // Not rounded: a screen a fraction of a pixel short never reaches the end of the page.
@@ -1156,6 +1297,10 @@ async function captureFullPage(tabId, { region = null, copy = false } = {}) {
 
     const { key, parts } = await offscreenRequest({ action: 'fullpage-end', session, height: usedHeight }, 60000);
     session = null;
+    const links = placeLinks(rawLinks, {
+      originX: page.left + left, originY: top, scale: px * scale, width, height: usedHeight, partHeight,
+    });
+    await handoff.setMeta(key, captureMeta(links, px * scale, width, usedHeight, partHeight)).catch(() => {});
     await run(fullPageRestore).catch(() => {});
     prepared = false;
     if (copy) {
@@ -1325,6 +1470,34 @@ function fullPageRestore() {
   window.__imagetoolkitFullPageRestore?.();
 }
 
+// Runs inside the page: every visible web or mail link, one rectangle per line it spans, in CSS
+// pixels of the viewport — or, during a full-page capture, of what is being scrolled (the page,
+// or the scrolling area captured on its own: then only the links inside it).
+function pageLinks() {
+  const state = window.__imagetoolkitFullPage;
+  const box = state?.box || null;
+  let dy = 0;
+  if (box) {
+    const r = box.getBoundingClientRect();
+    dy = box.scrollTop - (r.top + box.clientTop);
+  } else if (state) {
+    dy = scrollY;
+  }
+  const out = [];
+  for (const a of document.querySelectorAll('a[href]')) {
+    if (out.length >= 5000) break;
+    const url = a.href;
+    if (typeof url !== 'string' || !/^(https?:|mailto:)/i.test(url) || url.length > 2000) continue;
+    if (box && !box.contains(a)) continue;
+    if (a.checkVisibility && !a.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    for (const r of a.getClientRects()) {
+      if (r.width < 2 || r.height < 2) continue;
+      out.push({ x: r.left, y: r.top + dy, w: r.width, h: r.height, url });
+    }
+  }
+  return { links: out, innerWidth };
+}
+
 // ---------- Editor and capture viewer ----------
 // Both open in a tab next to the page they came from. The handed-off image (a screenshot can be
 // private) lives as long as that tab shows one of these two pages, reloads and viewer → editor
@@ -1342,9 +1515,51 @@ async function openEditor(imageUrl, meta) {
 
 // Screenshots first open in the viewer: the whole capture at full width, ready to save or copy,
 // with Crop and Annotate one click away.
-async function openViewer(imageUrl, meta) {
+// capture (optional): { links, pixelRatio, width, height } of the screenshot, for the viewer's PDF.
+async function openViewer(imageUrl, meta, capture = null) {
   if (!imageUrl) return;
-  await openHandoffPage('view.html', await handoff.put(imageUrl, { maxAge: handoff.EDITOR_MAX_AGE_MS }), { ...meta, capture: true });
+  const key = await handoff.put(imageUrl, { maxAge: handoff.EDITOR_MAX_AGE_MS });
+  if (capture) await handoff.setMeta(key, captureMeta(capture.links, capture.pixelRatio, capture.width, capture.height)).catch(() => {});
+  await openHandoffPage('view.html', key, { ...meta, capture: true });
+}
+
+// What the viewer needs to put links in a PDF: where they are on each part, the size each part
+// had (an image cropped in the editor since no longer matches, and loses its links), and the
+// capture's pixels per CSS pixel (the "whole image" PDF prints it at its size on screen).
+function captureMeta(links, pixelRatio, width, height, partHeight = height) {
+  const sizes = [];
+  for (let y = 0; y < height; y += partHeight) sizes.push([width, Math.min(partHeight, height - y)]);
+  return { links, sizes, pixelRatio };
+}
+
+// Links seen in the page, in CSS pixels, placed on the captured image: (originX, originY) is the
+// CSS point at the image's top left, `scale` image pixels per CSS pixel; an image in parts of
+// `partHeight` rows gets each link on the part(s) it falls on.
+const MAX_CAPTURE_LINKS = 5000;
+function placeLinks(raw, { originX, originY, scale, width, height, partHeight = height }) {
+  const out = [];
+  if (!Array.isArray(raw) || !(scale > 0) || !(partHeight >= 1)) return out;
+  for (const l of raw) {
+    if (out.length >= MAX_CAPTURE_LINKS) break;
+    const url = typeof l?.url === 'string' ? l.url : '';
+    if (url.length > 2000 || !/^(https?:|mailto:)/i.test(url)) continue;
+    if (![l.x, l.y, l.w, l.h].every(Number.isFinite)) continue;
+    const x = Math.max(0, Math.round((l.x - originX) * scale)), right = Math.min(width, Math.round((l.x + l.w - originX) * scale));
+    const y = Math.max(0, Math.round((l.y - originY) * scale)), bottom = Math.min(height, Math.round((l.y + l.h - originY) * scale));
+    if (right - x < 2 || bottom - y < 2) continue;
+    for (let part = Math.floor(y / partHeight); part * partHeight < bottom; part++) {
+      const top = Math.max(y, part * partHeight), end = Math.min(bottom, (part + 1) * partHeight);
+      if (end - top >= 1) out.push({ part, x, y: top - part * partHeight, w: right - x, h: end - top, url });
+    }
+  }
+  return out;
+}
+
+// The links of the page on screen right now (top document), in viewport CSS pixels.
+async function linksOnScreen(tabId) {
+  const [result] = await chrome.scripting.executeScript({ target: { tabId }, func: pageLinks }).catch(() => []);
+  const value = result?.result;
+  return { links: Array.isArray(value?.links) ? value.links : [], innerWidth: Number(value?.innerWidth) || 0 };
 }
 
 async function openHandoffPage(page, key, meta = {}) {
@@ -1377,16 +1592,13 @@ chrome.tabs.onUpdated.addListener((tabId, info) => {
   if (info.url && !HANDOFF_PAGES.some((page) => info.url.startsWith(page))) forgetTabHandoff(tabId);
 });
 
-function openGoogleLens(imageUrl, tab) {
-  if (!/^https?:/i.test(imageUrl)) {
-    notify(t('googleLensNeedsUrl'), { error: true });
+function openReverseSearch(engineId, imageUrl, tab) {
+  const url = ITK.searchUrl(engineId, imageUrl);
+  if (!url) {
+    notify(t('reverseSearchNeedsUrl'), { error: true });
     return;
   }
-  chrome.tabs.create({
-    url: `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(imageUrl)}`,
-    index: tab ? tab.index + 1 : undefined,
-    active: true,
-  });
+  chrome.tabs.create({ url, index: tab ? tab.index + 1 : undefined, active: true });
 }
 
 // ---------- Notifications ----------

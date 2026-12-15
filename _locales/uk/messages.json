@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Зафіксувати"
   },
-  "titleSearchSimilar": {
-    "message": "Шукати схожі (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Затримка захоплення"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Виділіть область перетягуванням · прокрутіть, щоб продовжити · Esc — скасувати"
-  },
-  "settingGoogleLens": {
-    "message": "Пошук Google Lens"
-  },
-  "settingGoogleLensHint": {
-    "message": "Дозволяє запускати пошук Google Lens за URL зображень"
-  },
-  "googleLensDisabled": {
-    "message": "Пошук Google Lens вимкнено в налаштуваннях"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens потрібен віддалений URL зображення"
   },
   "cmdCaptureArea": {
     "message": "Захопити область сторінки",
@@ -988,5 +973,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Папір",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Повністю",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Орієнтація",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Книжкова",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Альбомна",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Клікабельні посилання",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "Посилань у знімку: $COUNT$",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "У цьому знімку немає посилань",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "Зберегти PDF",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Лише важливі зображення: приховує логотипи, значки, аватари й рекламу ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Перетворювати лише",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Інші типи зберігаються як є",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Шукати в $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Шукати це зображення",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Для пошуку за зображенням потрібне зображення з мережі (http або https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Зворотний пошук зображень вимкнено в налаштуваннях",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Зворотний пошук зображень",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Відкриває адресу зображення в обраних пошуковиках, лише після клацання",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Пошукові системи",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Знімок елемента",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Клацніть елемент, щоб зняти його · коліщатко або ↑↓ — більший чи менший · Esc — скасувати",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Знімок елемента сторінки",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Знімок видимої частини сторінки",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Відкрити панель ImageToolkit",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Змінити комбінації клавіш",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

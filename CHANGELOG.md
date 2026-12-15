@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 
+## [2.7.0] - 2026-12-14
+
+### Added
+- **Capture an element**: point at a post, a table or a chart and it is outlined with its size; the wheel or ↑/↓ chooses a larger or smaller element, a click or Enter captures it (the whole of it when it is taller than the window) and Esc cancels. The page never receives the click. From the panel, the toolbar-icon menu or a shortcut.
+- **Reverse image search with several engines**: Google Lens, Bing, Yandex, TinEye and SauceNAO, chosen in Settings (still off until switched on). One engine opens at once; several get a menu on the image card, the preview and the context menu.
+- **The image under the pointer**: the context menu also works where Chrome sees no image — a picture under a transparent layer (as on many social sites), a CSS background, a video poster.
+- **More shortcuts**: open the panel (`Alt+Shift+I` suggested), and capture an element or the visible part, besides the area and full-page captures. About lists the shortcuts set, with a link to change them.
+
+## [2.6.0] - 2026-12-14
+
+### Added
+- **PDF options** in the capture viewer: A4 or Letter, portrait or landscape, or the **whole image** on pages as tall as it needs (no cuts), and the page's **links stay clickable** in the PDF (area, visible and full-page captures; `http`, `https` and `mailto` only). The choice is remembered.
+- **Only relevant images**: one switch in the status bar hides logos, icons, avatars, ad banners, tracking pixels, spacers and thin strips, with a count of what it hides.
+- **Convert on download, only some types**: Settings can limit the conversion to chosen source types (e.g. only WebP and AVIF to JPG); the others are saved as they are.
+- **Better file names**: when an image's URL holds only a hash, a number or a generic word, the file is named after the name the server gives it (Content-Disposition, or the URL a redirect ends on), the name inside the URL of image services (`/_next/image?url=…`, `?file=…`), or its alt text.
+
+### Changed
+- A file already in the format asked for, at its own size, is saved with its original bytes instead of being re-encoded (no quality lost, smaller files).
+
+### Fixed
+- A download whose name has characters the system cannot write (accented letters on a Linux desktop without a UTF-8 locale) is saved under the same name without accents instead of failing.
+
 ## [2.5.0] - 2026-10-21
 
 ### Added

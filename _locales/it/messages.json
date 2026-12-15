@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Blocca proporzioni"
   },
-  "titleSearchSimilar": {
-    "message": "Cerca simile (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Ritardo cattura"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Trascina per selezionare un'area · scorri per andare oltre · Esc per annullare"
-  },
-  "settingGoogleLens": {
-    "message": "Ricerca Google Lens"
-  },
-  "settingGoogleLensHint": {
-    "message": "Consente ricerche Google Lens avviate da te per URL di immagini"
-  },
-  "googleLensDisabled": {
-    "message": "La ricerca Google Lens è disattivata nelle impostazioni"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens richiede un URL immagine remoto"
   },
   "cmdCaptureArea": {
     "message": "Cattura un'area della pagina",
@@ -988,5 +973,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Carta",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Immagine intera",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Orientamento",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Verticale",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Orizzontale",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Link cliccabili",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "$COUNT$ link nella cattura",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "Nessun link in questa cattura",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "Salva PDF",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Solo immagini rilevanti: nasconde loghi, icone, avatar e pubblicità ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Converti solo",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Gli altri tipi vengono salvati così come sono",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Cerca con $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Cerca questa immagine",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "La ricerca inversa richiede un'immagine web (http o https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "La ricerca inversa di immagini è disattivata nelle impostazioni",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Ricerca inversa di immagini",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Apre l'indirizzo dell'immagine con i motori scelti, solo al clic",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Motori di ricerca",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Cattura un elemento",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Fai clic su un elemento per catturarlo · rotellina o ↑↓ per uno più grande o più piccolo · Esc per annullare",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Cattura un elemento della pagina",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Cattura la parte visibile della pagina",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Apri il pannello di ImageToolkit",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Modifica scorciatoie",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

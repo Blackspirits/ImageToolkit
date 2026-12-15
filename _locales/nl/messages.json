@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Verhouding vergrendelen"
   },
-  "titleSearchSimilar": {
-    "message": "Vergelijkbaar zoeken (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Opnamevertraging"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Sleep om een gebied te selecteren · scroll om verder te gaan · Esc om te annuleren"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens zoeken"
-  },
-  "settingGoogleLensHint": {
-    "message": "Staat door jou gestarte Google Lens-zoekopdrachten voor afbeeldings-URL’s toe"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens zoeken is uitgeschakeld in Instellingen"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens heeft een externe afbeeldings-URL nodig"
   },
   "cmdCaptureArea": {
     "message": "Een gebied van de pagina vastleggen",
@@ -988,5 +973,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Papier",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Hele afbeelding",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Stand",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Staand",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Liggend",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Klikbare links",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "$COUNT$ links in de opname",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "Geen links in deze opname",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "PDF opslaan",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Alleen relevante afbeeldingen: verbergt logo's, pictogrammen, avatars en advertenties ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Alleen omzetten",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Andere typen worden ongewijzigd opgeslagen",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Zoeken met $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Deze afbeelding zoeken",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Omgekeerd zoeken heeft een webafbeelding nodig (http of https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Omgekeerd zoeken op afbeelding staat uit in Instellingen",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Omgekeerd zoeken op afbeelding",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Opent het adres van de afbeelding met de gekozen zoekmachines, alleen na een klik",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Zoekmachines",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Element vastleggen",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Klik op een element om het vast te leggen · scrollwiel of ↑↓ voor een groter of kleiner · Esc om te annuleren",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Een element van de pagina vastleggen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Het zichtbare deel van de pagina vastleggen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Het ImageToolkit-paneel openen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Sneltoetsen wijzigen",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

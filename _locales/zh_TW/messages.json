@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "鎖定比例"
   },
-  "titleSearchSimilar": {
-    "message": "搜尋相似圖片 (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "截圖延遲"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "拖曳以選取區域 · 捲動可繼續向下選取 · 按 Esc 取消"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens 搜尋"
-  },
-  "settingGoogleLensHint": {
-    "message": "允許由你觸發的 Google Lens 圖片 URL 搜尋"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens 搜尋已在設定中停用"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens 需要遠端圖片 URL"
   },
   "cmdCaptureArea": {
     "message": "擷取頁面區域",
@@ -987,5 +972,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "紙張",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "整張圖片",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "方向",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "直向",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "橫向",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "可點選的連結",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "截圖中有 $COUNT$ 個連結",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "此截圖中沒有連結",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "儲存 PDF",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "僅相關圖片：隱藏標誌、圖示、頭像和廣告（$COUNT$）",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "僅轉換",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "其他類型按原樣儲存",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "使用 $ENGINE$ 搜尋",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "搜尋此圖片",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "以圖搜圖需要網路圖片（http 或 https）",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "以圖搜圖已在設定中關閉",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "以圖搜圖",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "僅在點擊時，用你選擇的搜尋引擎開啟圖片網址",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "搜尋引擎",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "擷取元素",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "點擊元素即可擷取 · 滾輪或 ↑↓ 選擇更大或更小的元素 · Esc 取消",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "擷取頁面元素",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "擷取頁面可見部分",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "開啟 ImageToolkit 面板",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "變更快速鍵",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "Verrouiller le ratio"
   },
-  "titleSearchSimilar": {
-    "message": "Rechercher similaire (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Délai de capture"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "Faites glisser pour sélectionner une zone · faites défiler pour aller plus loin · Échap pour annuler"
-  },
-  "settingGoogleLens": {
-    "message": "Recherche Google Lens"
-  },
-  "settingGoogleLensHint": {
-    "message": "Autorise les recherches Google Lens lancées par vous pour les URL d’images"
-  },
-  "googleLensDisabled": {
-    "message": "La recherche Google Lens est désactivée dans les paramètres"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens nécessite une URL d’image distante"
   },
   "cmdCaptureArea": {
     "message": "Capturer une zone de la page",
@@ -987,5 +972,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Papier",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Lettre US",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Image entière",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Orientation",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Portrait",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Paysage",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Liens cliquables",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "$COUNT$ liens dans la capture",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "Aucun lien dans cette capture",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "Enregistrer le PDF",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Images pertinentes uniquement : masque logos, icônes, avatars et publicités ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Convertir uniquement",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Les autres types sont enregistrés tels quels",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Rechercher avec $ENGINE$",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Rechercher cette image",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "La recherche inversée nécessite une image web (http ou https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "La recherche d'image inversée est désactivée dans les paramètres",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Recherche d'image inversée",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Ouvre l'adresse de l'image avec les moteurs choisis, uniquement au clic",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Moteurs de recherche",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Capturer un élément",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Cliquez sur un élément pour le capturer · molette ou ↑↓ pour un plus grand ou plus petit · Échap pour annuler",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Capturer un élément de la page",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Capturer la partie visible de la page",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "Ouvrir le panneau ImageToolkit",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Modifier les raccourcis",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

@@ -29,6 +29,7 @@
     <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></symbol>
     <symbol id="i-grid-small" viewBox="0 0 24 24"><rect x="3" y="3" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="3" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="3" width="4.5" height="4.5" rx="1"/><rect x="3" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="3" y="16.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="16.5" width="4.5" height="4.5" rx="1"/><rect x="16.5" y="16.5" width="4.5" height="4.5" rx="1"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="3" y="14" width="6" height="6" rx="1.5"/><path d="M13 6h8M13 9h5M13 16h8M13 19h5"/></symbol>
+    <symbol id="i-element" viewBox="0 0 24 24"><rect x="3" y="3" width="14" height="14" rx="2" stroke-dasharray="3 3"/><path d="M12 12l9 3.5-3.8 1.4L15.8 21z"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/></symbol>
     <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
     <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></symbol>
@@ -76,6 +77,7 @@
       <div class="header-actions">
         <div class="split" role="group">
           <button id="btn-capture" class="icon-btn" data-i18n-title="titleCapture" title="Capture area"><svg class="i"><use href="#i-scan"/></svg></button>
+          <button id="btn-capture-element" class="icon-btn" data-i18n-title="captureElement" title="Capture an element"><svg class="i"><use href="#i-element"/></svg></button>
           <button id="btn-capture-visible" class="icon-btn" data-i18n-title="captureVisible" title="Capture visible page"><svg class="i"><use href="#i-monitor"/></svg></button>
           <button id="btn-capture-full" class="icon-btn" data-i18n-title="captureFullPage" title="Capture full page"><svg class="i"><use href="#i-fullpage"/></svg></button>
           <label class="delay-select" data-i18n-title="titleCaptureDelay" title="Capture delay">
@@ -174,6 +176,7 @@
           <button id="btn-select-all" class="chip" aria-pressed="false"><svg class="i i-sm"><use href="#i-check-square"/></svg><span id="grid-count">0</span></button>
           <span class="statusbar-host" id="scan-host"></span>
           <span class="spacer"></span>
+          <button id="btn-relevant" class="chip" aria-pressed="false" title="Only relevant images"><svg class="i i-sm"><use href="#i-sparkles"/></svg><span id="junk-count">0</span></button>
           <button id="btn-hide-dupes" class="chip" aria-pressed="false" data-i18n-title="titleHideDupes" title="Hide duplicates"><svg class="i i-sm"><use href="#i-layers"/></svg><span id="dup-count">0</span></button>
           <button id="btn-checker" class="chip chip-icon" title="Transparency background"><svg class="i i-sm"><use href="#i-contrast"/></svg></button>
           <div class="segmented segmented-icons" role="group" data-i18n-title="titleToggleLayout" title="Toggle layout">
@@ -327,8 +330,12 @@
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-show-notif" checked><span></span></label></div>
           </div>
           <div class="row">
-            <div class="row-label"><label for="setting-google-lens" data-i18n="settingGoogleLens">Google Lens search</label><small data-i18n="settingGoogleLensHint">Allows user-triggered Google Lens searches for image URLs</small></div>
+            <div class="row-label"><label for="setting-google-lens" data-i18n="settingReverseSearch">Reverse image search</label><small data-i18n="settingReverseSearchHint">Opens the image's address with the engines you choose, only when you click</small></div>
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-google-lens"><span></span></label></div>
+          </div>
+          <div class="row row-stack" id="search-engines-row" hidden>
+            <div class="row-label"><span id="search-engines-label" data-i18n="settingSearchEngines">Search engines</span></div>
+            <div class="chip-set" id="setting-search-engines" role="group" aria-labelledby="search-engines-label"></div>
           </div>
         </div>
 
@@ -362,6 +369,12 @@
           <div class="row">
             <div class="row-label"><label for="setting-convert-dl" data-i18n="settingConvertOnDl">Convert on download</label><small data-i18n="settingConvertOnDlHint">Only applies when downloading as Original format</small></div>
             <div class="row-ctrl"><select id="setting-convert-dl" class="select select-sm"><option value="none" data-i18n="settingNone">None</option><option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></div>
+          </div>
+          <div class="row row-stack" id="convert-from-row" hidden>
+            <div class="row-label"><span id="convert-from-label" data-i18n="settingConvertFrom">Convert only</span><small data-i18n="settingConvertFromHint">The other types are saved as they are</small></div>
+            <div class="chip-set" id="setting-convert-from" role="group" aria-labelledby="convert-from-label">
+              <button class="chip" data-type="jpg" aria-pressed="true">JPG</button><button class="chip" data-type="png" aria-pressed="true">PNG</button><button class="chip" data-type="webp" aria-pressed="true">WebP</button><button class="chip" data-type="avif" aria-pressed="true">AVIF</button><button class="chip" data-type="gif" aria-pressed="true">GIF</button><button class="chip" data-type="svg" aria-pressed="true">SVG</button><button class="chip" data-type="other" aria-pressed="true" data-i18n="filterOther">Other</button>
+            </div>
           </div>
           <div class="row">
             <label for="setting-zip-default" data-i18n="settingZipDefault">ZIP by default</label>
@@ -411,7 +424,7 @@
           <div class="about-name"><span data-i18n="extShortName">ImageToolkit</span> <span class="about-version" id="version-text"></span></div>
           <p class="about-badge"><svg class="i i-sm"><use href="#i-shield"/></svg><span data-i18n="localProcessing">100% local processing</span></p>
           <p class="muted" data-i18n="noTracking">No login. No tracking. External actions only run when you click them.</p>
-          <p class="about-shortcut" id="shortcut-row" hidden><svg class="i i-sm"><use href="#i-keyboard"/></svg><span data-i18n="titleCapture">Capture area</span><kbd id="shortcut-key"></kbd></p>
+          <div class="about-shortcuts" id="shortcut-list"></div>
           <div class="about-links">
             <a href="https://blackspirits.github.io" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">BlackSpirits</a>
             <button id="btn-support-about" class="btn btn-ghost btn-sm btn-heart" aria-haspopup="dialog"><svg class="i i-sm"><use href="#i-heart"/></svg><span data-i18n="supportShort">Support</span></button>
@@ -489,7 +502,7 @@
           <button id="preview-link" class="icon-btn icon-btn-boxed" data-i18n-title="copyLink" title="Copy image link"><svg class="i i-sm"><use href="#i-link"/></svg></button>
           <button id="preview-resize" class="icon-btn icon-btn-boxed" data-i18n-title="openCropTool" title="Open Crop Tool"><svg class="i i-sm"><use href="#i-crop"/></svg></button>
           <button id="preview-open" class="icon-btn icon-btn-boxed" data-i18n-title="titleOpenTab" title="Open in new tab"><svg class="i i-sm"><use href="#i-external"/></svg></button>
-          <button id="preview-lens" class="icon-btn icon-btn-boxed" data-i18n-title="titleSearchSimilar" title="Search similar (Google Lens)"><svg class="i i-sm"><use href="#i-lens"/></svg></button>
+          <button id="preview-lens" class="icon-btn icon-btn-boxed" title="Search this image"><svg class="i i-sm"><use href="#i-lens"/></svg></button>
         </div>
       </div>
     </div>

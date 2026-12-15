@@ -295,9 +295,6 @@
   "titleLockRatio": {
     "message": "Verhältnis sperren"
   },
-  "titleSearchSimilar": {
-    "message": "Ähnliches suchen (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Aufnahmeverzögerung"
   },
@@ -453,18 +450,6 @@
   },
   "captureHint": {
     "message": "Ziehen, um einen Bereich auszuwählen · scrollen, um weiterzugehen · Esc zum Abbrechen"
-  },
-  "settingGoogleLens": {
-    "message": "Google-Lens-Suche"
-  },
-  "settingGoogleLensHint": {
-    "message": "Erlaubt von dir ausgelöste Google-Lens-Suchen für Bild-URLs"
-  },
-  "googleLensDisabled": {
-    "message": "Die Google-Lens-Suche ist in den Einstellungen deaktiviert"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens benötigt eine entfernte Bild-URL"
   },
   "cmdCaptureArea": {
     "message": "Einen Bereich der Seite erfassen",
@@ -989,5 +974,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Papier",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Ganzes Bild",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Ausrichtung",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Hochformat",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Querformat",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Klickbare Links",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "$COUNT$ Links in der Aufnahme",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "Keine Links in dieser Aufnahme",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "PDF speichern",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Nur relevante Bilder: blendet Logos, Symbole, Avatare und Werbung aus ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Nur diese Typen umwandeln",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Die anderen Typen werden unverändert gespeichert",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "Mit $ENGINE$ suchen",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Nach diesem Bild suchen",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Die Bildersuche braucht ein Bild aus dem Web (http oder https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Die umgekehrte Bildersuche ist in den Einstellungen aus",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Umgekehrte Bildersuche",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Öffnet die Adresse des Bildes mit den gewählten Suchmaschinen, nur auf Klick",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Suchmaschinen",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Element aufnehmen",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Element anklicken, um es aufzunehmen · Mausrad oder ↑↓ für ein größeres oder kleineres · Esc zum Abbrechen",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Ein Element der Seite aufnehmen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Den sichtbaren Teil der Seite aufnehmen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit-Bereich öffnen",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Tastenkürzel ändern",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

@@ -293,9 +293,6 @@
   "titleLockRatio": {
     "message": "比率をロック"
   },
-  "titleSearchSimilar": {
-    "message": "類似画像を検索 (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "キャプチャ遅延"
   },
@@ -451,18 +448,6 @@
   },
   "captureHint": {
     "message": "ドラッグして範囲を選択 · スクロールで範囲を広げる · Escでキャンセル"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens 検索"
-  },
-  "settingGoogleLensHint": {
-    "message": "画像 URL に対して、ユーザー操作による Google Lens 検索を許可します"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens 検索は設定で無効になっています"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens にはリモート画像 URL が必要です"
   },
   "cmdCaptureArea": {
     "message": "ページの範囲をキャプチャ",
@@ -987,5 +972,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "用紙",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "レター",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "画像全体",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "向き",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "縦",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "横",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "リンクをクリック可能にする",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "キャプチャ内のリンク: $COUNT$",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "このキャプチャにリンクはありません",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "PDFを保存",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "関連する画像のみ: ロゴ、アイコン、アバター、広告を非表示 ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "変換する形式",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "その他の形式はそのまま保存されます",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "$ENGINE$ で検索",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "この画像を検索",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "画像検索にはウェブ上の画像（http または https）が必要です",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "画像の逆検索は設定でオフになっています",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "画像の逆検索",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "選んだ検索エンジンで画像のアドレスを開きます（クリック時のみ）",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "検索エンジン",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "要素をキャプチャ",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "要素をクリックしてキャプチャ · ホイールまたは ↑↓ で大きい／小さい要素へ · Esc でキャンセル",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "ページの要素をキャプチャ",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "ページの表示部分をキャプチャ",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit パネルを開く",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "ショートカットを変更",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

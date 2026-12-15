@@ -187,6 +187,22 @@ before(async () => {
       pump();
       return;
     }
+    // Names only the server knows: Content-Disposition, and a redirect to the real file.
+    if (name === 'dl/8f14e45fceea167a5a36dedd4bea2543') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store', 'content-disposition': "inline; filename*=UTF-8''p%C3%B4r-do-sol.png; filename=\"por-do-sol.png\"" });
+      res.end(FIXTURES['photo.png']);
+      return;
+    }
+    if (name === 'download') {
+      res.writeHead(302, { location: '/photos/harbour-at-night.png', 'cache-control': 'no-store' });
+      res.end();
+      return;
+    }
+    if (name === 'photos/harbour-at-night.png' || name === 'image') {
+      res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' });
+      res.end(FIXTURES['photo.png']);
+      return;
+    }
     // Hotlink-protected 1 MiB images: <img> loads are refused, extension fetches are served.
     if (name.startsWith('hot/')) {
       if (req.headers['sec-fetch-dest'] === 'image') { res.writeHead(403); res.end(); return; }
@@ -493,6 +509,53 @@ test('preview actions follow the image, not its position, when the grid re-sorts
   await ui.evaluate(() => closePreview());
 });
 
+test('reverse image search: off by default, then one engine opens at once and several offer a menu', async () => {
+  await ui.evaluate(() => saveSettings({ enableGoogleLens: false, searchEngines: ['lens'] }));
+  await freshPanel();
+  const opened = () => ui.evaluate(() => window.__opened || []);
+  await ui.evaluate(() => { chrome.tabs.create = (props) => { (window.__opened ||= []).push(props.url); return Promise.resolve({}); }; });
+  await ui.evaluate((b) => setImages([{ src: b + 'photo.png', width: 30, height: 20 }, { src: 'data:image/png;base64,iVBORw0KGgo=', width: 1, height: 1 }]), base);
+  assert.equal(await ui.evaluate(() => document.querySelector('.gcard [data-act="lens"]').hidden), true);
+  // Settings: the switch shows the engines; the last one cannot be turned off.
+  await ui.click('#tab-btn-settings');
+  assert.equal(await ui.isVisible('#search-engines-row'), false);
+  await ui.check('#setting-google-lens');
+  assert.equal(await ui.isVisible('#search-engines-row'), true);
+  assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll('#setting-search-engines .chip')].map((c) => `${c.textContent}:${c.getAttribute('aria-pressed')}`)),
+    ['Google Lens:true', 'Bing:false', 'Yandex:false', 'TinEye:false', 'SauceNAO:false']);
+  await ui.click('#setting-search-engines [data-engine="lens"]');
+  assert.equal(await ui.getAttribute('#setting-search-engines [data-engine="lens"]', 'aria-pressed'), 'true');
+  await ui.click('#tab-btn-images');
+  // One engine: the card's button opens it directly, named in its title. Inline images cannot be searched.
+  const cards = ui.locator('.gcard');
+  assert.equal(await cards.nth(1).locator('[data-act="lens"]').evaluate((n) => n.hidden), true);
+  const lens = cards.first().locator('[data-act="lens"]');
+  assert.equal(await lens.getAttribute('title'), await ui.evaluate(() => t('menuSearchWith', ['Google Lens'])));
+  await lens.evaluate((n) => n.click());
+  assert.deepEqual(await opened(), [`https://lens.google.com/uploadbyurl?url=${encodeURIComponent(base + 'photo.png')}`]);
+  // Several: a menu of the chosen ones, in a fixed order.
+  await ui.click('#tab-btn-settings');
+  await ui.click('#setting-search-engines [data-engine="tineye"]');
+  await ui.click('#setting-search-engines [data-engine="bing"]');
+  const stored = await waitFor(() => sw.evaluate(() => chrome.storage.sync.get('settings').then(({ settings }) => (settings.searchEngines?.length === 3 ? settings : null))));
+  assert.deepEqual(stored.searchEngines, ['lens', 'bing', 'tineye']);
+  await ui.click('#tab-btn-images');
+  await lens.evaluate((n) => n.click());
+  assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll('.menu [data-engine]')].map((n) => n.textContent)), ['Google Lens', 'Bing', 'TinEye']);
+  await ui.click('.menu [data-engine="tineye"]');
+  assert.equal((await opened()).pop(), `https://tineye.com/search?url=${encodeURIComponent(base + 'photo.png')}`);
+  assert.equal(await ui.locator('.menu').count(), 0);
+  // The preview's button offers the same menu, above the dialog.
+  await ui.evaluate((b) => openPreview(b + 'photo.png'), base);
+  await ui.click('#preview-lens');
+  await ui.click('.menu [data-engine="bing"]');
+  assert.match((await opened()).pop(), /^https:\/\/www\.bing\.com\/images\/search\?.*imgurl:http/);
+  await ui.evaluate(() => closePreview());
+  // The context menu is rebuilt with the engines (a submenu for several).
+  assert.equal(await sw.evaluate(() => buildContextMenus().then(() => 'ok')), 'ok');
+  await ui.evaluate(() => saveSettings({ enableGoogleLens: false, searchEngines: ['lens'] }));
+});
+
 test('the preview dialog keeps focus inside and makes the background inert', async () => {
   await freshPanel();
   await ui.evaluate((b) => setImages([{ src: b + 'photo.png', width: 30, height: 20 }]), base);
@@ -669,14 +732,25 @@ const tabIdOf = (url) => sw.evaluate(async (u) => (await chrome.tabs.query({ url
 async function screenPage(name, width = 800, height = 600) {
   const page = await ctx.newPage();
   await page.goto(base + name);
-  const shown = await sw.evaluate(async (u) => {
-    const tab = (await chrome.tabs.query({ url: u })).at(0);
-    const win = await chrome.windows.update(tab.windowId, { left: 0, top: 0, width: 1200, height: 1000, state: 'normal' }).catch((e) => e.message);
-    return win;
-  }, base + name);
-  if (typeof shown === 'string') throw new Error(shown);
-  await page.setViewportSize({ width, height });
-  return page;
+  // In headless Chromium the window becomes the viewport's size. It sometimes ends up smaller
+  // than asked (seen in CI: a capture 461 px tall for a 600 px viewport): it is checked, and
+  // sized again until it holds the whole viewport.
+  for (let attempt = 0; ; attempt++) {
+    const shown = await sw.evaluate(async (u) => {
+      const tab = (await chrome.tabs.query({ url: u })).at(0);
+      const win = await chrome.windows.update(tab.windowId, { left: 0, top: 0, width: 1200, height: 1000, state: 'normal' }).catch((e) => e.message);
+      return win;
+    }, base + name);
+    if (typeof shown === 'string') throw new Error(shown);
+    await page.setViewportSize({ width, height });
+    const fits = await waitFor(() => sw.evaluate(async ({ u, w, h }) => {
+      const tab = (await chrome.tabs.query({ url: u })).at(0);
+      const win = await chrome.windows.get(tab.windowId);
+      return win.width >= w && win.height >= h;
+    }, { u: base + name, w: width, h: height }), 1000).catch(() => false);
+    if (fits) return page;
+    if (attempt >= 3) throw new Error(`the window for ${name} stays smaller than ${width} × ${height}`);
+  }
 }
 
 test('scan payload is bounded: an oversized inline image is skipped and the total stays in budget', async () => {
@@ -1197,6 +1271,21 @@ test('editor presets: groups can be hidden and your own sizes added, used and re
     !settings.customPresets?.length && settings.presetGroups?.social === true && settings.presetGroups?.tmdb === true ? settings : null)));
   assert.ok(restored);
   assert.equal(await ui.isVisible('#custom-presets-empty'), true);
+});
+
+test('files are named after the name the server gives, the URL query or the alt text when the URL has only a hash', async () => {
+  const save = (imageUrl, extra = {}) => send({ action: 'processAndSave', imageUrl, instructions: { format: 'png', saveAs: false, silent: true, filenamePattern: 'original', subfolder: '', ...extra } });
+  const disposition = await save(base + 'dl/8f14e45fceea167a5a36dedd4bea2543', { altText: 'Praia' });
+  // Saved as named; without accents only where the system refuses them (no UTF-8 locale).
+  assert.match(disposition.filename, /^p[oô]r-do-sol\.png$/, JSON.stringify(disposition));
+  assert.equal(await sw.evaluate(() => ITK.buildFilename('https://a.test/dl/8f14e45fceea167a5a36dedd4bea2543', { format: 'png', serverName: 'pôr-do-sol.png' })), 'pôr-do-sol.png');
+  assert.equal((await save(base + 'download?id=5', { format: 'jpeg' })).filename, 'harbour-at-night.jpg');
+  assert.equal((await save(base + 'image?url=%2Fphotos%2Fsunset-beach.png&w=640')).filename, 'sunset-beach.png');
+  assert.equal((await save(base + 'wide.png?v=1', { altText: 'Ignored' })).filename, 'wide.png');
+  // The panel passes the alt text; the 'icon'/'meta' source markers are never names.
+  await freshPanel();
+  assert.equal(await ui.evaluate(() => buildInstructions('png', { src: 'x', alt: 'Pôr do sol' }).altText), 'Pôr do sol');
+  assert.equal(await ui.evaluate(() => buildInstructions('png', { src: 'x', alt: 'icon' }).altText), undefined);
 });
 
 test('filename template: chips insert variables, preview matches, downloads and ZIP use it', async () => {
@@ -2579,6 +2668,127 @@ test('area capture: handles resize the area, a tiny drag is not an area, Esc can
   await page.close();
 });
 
+// A card with a paragraph inside, a click counter, and a section taller than the window.
+FIXTURES['elements.html'] = Buffer.from('<!doctype html><title>elements</title><style>body{margin:0}'
+  + '.card{position:absolute;left:40px;top:60px;width:300px;height:200px;background:rgb(30,120,200)}.card p{margin:20px;height:60px;background:rgb(250,200,40)}'
+  + '#tall{position:absolute;left:0;top:400px;width:500px}#tall div{height:200px}</style><body>'
+  + '<div class="card" onclick="window.clicks=(window.clicks||0)+1"><p onclick="window.clicks=(window.clicks||0)+1">text</p></div><section id="tall">'
+  + BAND_COLOURS.slice(0, 8).map((c) => `<div style="background:rgb(${c.join(',')})"></div>`).join('') + '</section></body>');
+
+test('element capture: the element under the pointer, a larger one with the wheel, the whole of a tall one; the page sees no click', async () => {
+  // A freshly sized window for each capture (closing a viewer tab can resize it).
+  let page, tabId, dpr;
+  const fresh = async () => {
+    await page?.close();
+    page = await screenPage('elements.html');
+    await page.bringToFront();
+    tabId = await tabIdOf(base + 'elements.html');
+    dpr = await page.evaluate(() => devicePixelRatio);
+  };
+  await fresh();
+  const pick = async () => {
+    assert.deepEqual(await send({ action: 'captureElement', tabId }), { success: true });
+    await page.waitForSelector('#imagetoolkit-pick-overlay');
+    await page.bringToFront();
+  };
+  const label = () => page.evaluate(() => document.querySelector('#imagetoolkit-pick-overlay > div:nth-child(2)').textContent);
+  // mouse.wheel() returns before the page has handled the event: wait for the label to follow.
+  const labelAfterWheel = async (re) => {
+    await waitFor(async () => re.test(await label()), 3000).catch(() => {});
+    return label();
+  };
+  const viewerOf = async (known) => {
+    const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+    await viewer.waitForSelector('#app[data-ready="true"]', { timeout: 20000 });
+    return viewer;
+  };
+
+  // The paragraph under the pointer, then its card with the wheel (and back with ↓, up with ↑).
+  await pick();
+  await page.mouse.move(100, 100);
+  assert.match(await label(), /^p {2}260 × 60$/);
+  await page.mouse.wheel(0, -100);
+  assert.match(await labelAfterWheel(/^div\.card {2}300 × 200$/), /^div\.card {2}300 × 200$/);
+  await page.keyboard.press('ArrowDown');
+  assert.match(await label(), /^p /);
+  await page.keyboard.press('ArrowUp');
+  let known = new Set(ctx.pages());
+  await page.mouse.click(100, 100);
+  let viewer = await viewerOf(known);
+  assert.equal(await viewer.textContent('#info-text'), `${300 * dpr} × ${200 * dpr} px`);
+  await viewer.close();
+  assert.equal(await page.evaluate(() => window.clicks || 0), 0);
+  assert.equal(await page.$('#imagetoolkit-pick-overlay'), null);
+
+  // Taller than the window: captured whole, band after band.
+  await fresh();
+  await pick();
+  await page.mouse.move(250, 500);
+  await page.mouse.wheel(0, -100);
+  assert.match(await labelAfterWheel(/^section#tall {2}500 × 1600$/), /^section#tall {2}500 × 1600$/);
+  known = new Set(ctx.pages());
+  await page.keyboard.press('Enter');
+  viewer = await viewerOf(known);
+  const { w, h, runs } = await viewerBands(viewer);
+  assert.equal(w, 500 * dpr);
+  assert.ok(Math.abs(h - 1600 * dpr) <= 2 * dpr, `as tall as the element: ${h}`);
+  assert.deepEqual(runs.map((r) => r.b), [0, 1, 2, 3, 4, 5, 6, 7]);
+  await viewer.close();
+
+  // Esc leaves without capturing, and the page's clicks work again.
+  await fresh();
+  await pick();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#imagetoolkit-pick-overlay', { state: 'detached' });
+  await page.mouse.click(100, 100);
+  assert.equal(await page.evaluate(() => window.clicks || 0), 2); // the paragraph's and its card's
+  await page.close();
+});
+
+// A picture under a transparent layer, a CSS background, and plain text.
+FIXTURES['covered.html'] = Buffer.from('<!doctype html><title>covered</title><style>body{margin:0;font:16px sans-serif}'
+  + '.post{position:absolute;left:20px;top:20px;width:200px;height:150px}.post img{width:100%;height:100%}.post i{position:absolute;inset:0}'
+  + '.hero{position:absolute;left:260px;top:20px;width:200px;height:150px;background:url(wide.png) center/cover}p{position:absolute;left:20px;top:300px}</style><body>'
+  + '<div class="post"><img src="photo.png" alt=""><i></i></div><div class="hero"></div><p>Just text</p></body>');
+
+test('context menu: the image under the pointer is found under a transparent layer and in a CSS background', async () => {
+  const page = await ctx.newPage();
+  await page.goto(base + 'covered.html');
+  await page.bringToFront();
+  const tab = await sw.evaluate((u) => chrome.tabs.query({ url: u }).then((t) => t[0]), base + 'covered.html');
+  const at = async (x, y) => {
+    await page.mouse.click(x, y, { button: 'right' });
+    return sw.evaluate((t) => imageAtPointer(t, 0), tab);
+  };
+  assert.equal(await at(100, 80), base + 'photo.png');   // covered by an empty <i>
+  assert.equal(await at(350, 80), base + 'wide.png');    // a background
+  assert.equal(await at(40, 305), null);                 // text: nothing
+  // Choosing "Save as PNG" there saves the picture under the layer.
+  await page.mouse.click(100, 80, { button: 'right' });
+  const saved = await sw.evaluate(async (t) => {
+    const { settings } = await chrome.storage.sync.get('settings');
+    await chrome.storage.sync.set({ settings: { ...settings, saveAs: false, showNotification: false, filenamePattern: 'original', subfolder: '' } });
+    return onMenuClick({ menuItemId: 'save-as-png', frameId: 0, pageUrl: t.url }, t);
+  }, tab);
+  assert.equal(saved.filename, 'photo.png', JSON.stringify(saved));
+  await page.close();
+});
+
+test('shortcuts: open the panel and every capture can have one; About lists those set and links to change them', async () => {
+  const commands = await sw.evaluate(() => chrome.commands.getAll());
+  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel']);
+  await freshPanel();
+  await ui.click('#tab-btn-settings');
+  const listed = await ui.evaluate(() => [...document.querySelectorAll('#shortcut-list [data-command]')].map((p) => `${p.dataset.command}=${p.querySelector('kbd').textContent}`));
+  const set = commands.filter((c) => c.shortcut).map((c) => `${c.name}=${c.shortcut}`);
+  assert.deepEqual(listed.sort(), set.filter((x) => !x.startsWith('_')).sort());
+  assert.ok(listed.some((x) => x.startsWith('capture-area=')), listed.join());
+  assert.equal(await ui.isVisible('#btn-shortcuts'), true);
+  // The panel's own button picks an element too.
+  assert.equal(await ui.getAttribute('#btn-capture-element', 'title'), await ui.evaluate(() => t('captureElement')));
+  await ui.click('#tab-btn-images');
+});
+
 test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base.slice(0, -1) });
   const page = await areaPage();
@@ -2656,6 +2866,8 @@ test('full-page capture of a very long page: split into parts at full resolution
       return { cancelled: true };
     };
     document.getElementById(id).click();
+    // The PDF button opens its options; their Save makes the file.
+    if (id === 'btn-pdf') document.getElementById('pdf-save').click();
   }), button);
   const zip = await handed('btn-save');
   assert.match(zip.filename, /\.zip$/);
@@ -2663,7 +2875,7 @@ test('full-page capture of a very long page: split into parts at full resolution
   const pdf = await handed('btn-pdf');
   assert.match(pdf.filename, /\.pdf$/);
   assert.ok(pdf.text.startsWith('%PDF-1.4') && pdf.text.trimEnd().endsWith('%%EOF'));
-  const pages = seen.sizes.reduce((n, [w, h]) => n + Math.ceil(h / Math.round(w * 841.89 / 595.28)), 0);
+  const pages = seen.sizes.reduce((n, [w, h]) => n + Math.ceil(h / Math.floor(w * 841.89 / 595.28)), 0);
   assert.equal(Number(pdf.text.match(/\/Count (\d+)/)[1]), pages);
   // Every cross-reference points at its object.
   const xref = Number(pdf.text.match(/startxref\n(\d+)/)[1]);
@@ -2676,6 +2888,83 @@ test('full-page capture of a very long page: split into parts at full resolution
   await viewer.waitForSelector('.cropper-container', { timeout: 10000 });
   const last = seen.sizes.at(-1);
   assert.equal(await viewer.textContent('#info-text'), `${last[0]} × ${last[1]} px`);
+  await viewer.close();
+  await page.close();
+});
+
+// Links at known places on a page two screens tall; the second sits below the first screen.
+FIXTURES['links.html'] = Buffer.from('<!doctype html><title>links</title><style>body{margin:0;height:2400px;font:20px sans-serif}'
+  + 'a{position:absolute;display:block;width:200px;height:40px}</style><body>'
+  + '<a id="one" href="https://example.com/one" style="left:100px;top:120px">one</a>'
+  + '<a id="two" href="https://example.com/two?a=(b)" style="left:300px;top:1500px">two</a>'
+  + '<a id="js" href="javascript:alert(1)" style="left:100px;top:300px">js</a>'
+  + '<a id="hidden" href="https://example.com/hidden" style="left:100px;top:400px;visibility:hidden">hidden</a></body>');
+
+test('PDF of a full-page capture: paper, orientation, whole image, and the page\'s links clickable', async () => {
+  const page = await screenPage('links.html', 800, 900);
+  await page.bringToFront();
+  const known = new Set(ctx.pages());
+  const res = await send({ action: 'captureFullPage', tabId: await tabIdOf(base + 'links.html') });
+  assert.equal(res.success, true, JSON.stringify(res));
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 10000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const width = await viewer.evaluate(() => document.getElementById('shot').naturalWidth);
+
+  const pdfWith = (options) => viewer.evaluate(async ({ paper, orientation, links }) => {
+    document.getElementById('btn-pdf').click();
+    const panel = document.getElementById('pdf-panel');
+    if (!panel.matches(':popover-open')) throw new Error('panel closed');
+    const hint = document.getElementById('pdf-links-hint').textContent;
+    document.querySelector(`#pdf-paper [data-value="${paper}"]`).click();
+    if (orientation) document.querySelector(`#pdf-orientation [data-value="${orientation}"]`).click();
+    const box = document.getElementById('pdf-links');
+    if (box.checked !== links) box.click();
+    const orientationShown = !document.getElementById('pdf-orientation-row').hidden;
+    return new Promise((resolve) => {
+      const real = ITK.ui.saveBlob;
+      ITK.ui.saveBlob = async (blob) => {
+        ITK.ui.saveBlob = real;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let text = '';
+        for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+        resolve({ text, hint, orientationShown });
+        return { cancelled: true };
+      };
+      document.getElementById('pdf-save').click();
+    });
+  }, options);
+  const boxes = (text) => [...text.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  const annots = (text) => [...text.matchAll(/\/Rect \[([\d. -]+)\] \/Border \[0 0 0\] \/A << \/Type \/Action \/S \/URI \/URI \((.*?)\) >>/g)]
+    .map((m) => ({ rect: m[1].split(' ').map(Number), url: m[2] }));
+
+  // A4 portrait: the capture as wide as the paper; both visible web links, and only those.
+  const a4 = await pdfWith({ paper: 'a4', orientation: 'portrait', links: true });
+  assert.match(a4.hint, /2/);
+  assert.ok(a4.orientationShown);
+  assert.ok(boxes(a4.text).every(([w, h]) => w === 595.28 && h === 841.89));
+  const found = annots(a4.text);
+  assert.deepEqual(found.map((a) => a.url).sort(), ['https://example.com/one', 'https://example.com/two?a=\\(b\\)']);
+  // "one": 100 CSS px from the left, 200 wide, 120 from the top of the first page.
+  const scale = 595.28 / width;
+  const one = found.find((a) => a.url.endsWith('one')).rect;
+  assert.ok(Math.abs(one[0] - 100 * dpr * scale) < 1.5 && Math.abs(one[2] - 300 * dpr * scale) < 1.5, JSON.stringify(one));
+  assert.ok(Math.abs(one[3] - (841.89 - 120 * dpr * scale)) < 1.5, JSON.stringify(one));
+
+  // Letter landscape, no links.
+  const letter = await pdfWith({ paper: 'letter', orientation: 'landscape', links: false });
+  assert.ok(boxes(letter.text).every(([w, h]) => w === 792 && h === 612));
+  assert.equal(annots(letter.text).length, 0);
+  assert.equal(Number(letter.text.match(/\/Count (\d+)/)[1]), Math.ceil((2400 * dpr) / Math.floor(612 / (792 / width))));
+
+  // The whole image: one page, the capture at its size on screen (96 px = 72 pt).
+  const whole = await pdfWith({ paper: 'image', links: true });
+  assert.equal(whole.orientationShown, false);
+  assert.deepEqual(boxes(whole.text), [[+(width / dpr * 0.75).toFixed(2), +(2400 * 0.75).toFixed(2)]]);
+  assert.equal(annots(whole.text).length, 2);
+  // The choices are remembered.
+  assert.equal((await sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings)).pdfPaper, 'image');
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, pdfPaper: 'a4', pdfLandscape: false, pdfLinks: true } }); });
   await viewer.close();
   await page.close();
 });
@@ -2695,4 +2984,96 @@ test('capture viewer: printing shows the capture alone, as wide as the paper', a
   assert.equal(printed.bar, 'none');
   assert.equal(printed.width, printed.page);
   await viewer.close();
+});
+
+// A page as a reader sees it: two photos among a logo, an avatar, an ad, a social icon and a spacer.
+FIXTURES['photos/sunset.png'] = png(900, 600, [240, 120, 40, 255]);
+FIXTURES['photos/harbour.png'] = png(800, 800, [40, 120, 240, 255]);
+FIXTURES['assets/logo.png'] = png(180, 48, [20, 20, 20, 255]);
+FIXTURES['u/42.png'] = png(160, 160, [200, 200, 200, 255]);
+FIXTURES['b/300x250.png'] = png(300, 250, [255, 255, 0, 255]);
+FIXTURES['icons/share-facebook.png'] = png(32, 32, [0, 0, 255, 255]);
+FIXTURES['spacer.png'] = png(1, 1, [0, 0, 0, 0]);
+FIXTURES['relevant.html'] = Buffer.from('<!doctype html><title>relevant</title><body>'
+  + '<header class="site-header"><a class="site-logo" href="/"><img src="assets/logo.png" alt="Site"></a></header>'
+  + '<article><img src="photos/sunset.png" alt="Sunset"><p>Text</p><img src="photos/harbour.png" alt="Harbour">'
+  + '<div class="byline"><img class="author-avatar" src="u/42.png" width="40" height="40" alt=""></div></article>'
+  + '<aside><div class="ad-slot"><img src="b/300x250.png" alt=""></div>'
+  + '<a href="https://facebook.com/share"><img src="icons/share-facebook.png" alt="Share"></a>'
+  + '<img src="spacer.png" width="1" height="1" alt=""></aside></body>');
+
+test('only relevant images: logos, avatars, ads, social icons and spacers hidden; the photos stay', async () => {
+  const page = await ctx.newPage();
+  await page.goto(base + 'relevant.html');
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
+  const tabId = await tabIdOf(base + 'relevant.html');
+  const { images } = await send({ action: 'collectImages', tabId });
+  const hint = (name) => images.find((i) => i.src.endsWith(name))?.hint;
+  assert.equal(hint('assets/logo.png'), 'logo');
+  assert.equal(hint('u/42.png'), 'avatar');
+  assert.equal(hint('b/300x250.png'), 'ad');
+  assert.equal(hint('photos/sunset.png'), '');
+
+  await freshPanel();
+  await ui.evaluate((list) => { setRelevantOnly(false, false); setImages(list); }, images);
+  const shown = () => ui.evaluate(() => [...document.querySelectorAll('#image-grid .gcard')].map((c) => c.dataset.src.split('/').slice(-2).join('/')).sort());
+  assert.equal((await shown()).length, images.length);
+  await ui.click('#btn-relevant');
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'true');
+  assert.deepEqual(await shown(), ['photos/harbour.png', 'photos/sunset.png']);
+  assert.equal(await ui.textContent('#junk-count'), String(images.length - 2));
+  // Remembered with the panel; Reset filters turns it off.
+  await freshPanel();
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'true');
+  await ui.evaluate((list) => setImages(list), images);
+  assert.deepEqual(await shown(), ['photos/harbour.png', 'photos/sunset.png']);
+  await ui.evaluate(() => resetFilters());
+  assert.equal(await ui.getAttribute('#btn-relevant', 'aria-pressed'), 'false');
+  assert.equal((await shown()).length, images.length);
+  await page.close();
+});
+
+test('a file already in the format asked for, at its size, keeps its bytes; "Convert on download" can skip types', async () => {
+  const bytesOf = (r) => Buffer.from(r.dataUrl.split(',')[1], 'base64');
+  // PNG asked as PNG: the original file, not a re-encoded copy.
+  const same = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'png' } });
+  assert.equal(same.format, 'png');
+  assert.ok(bytesOf(same).equals(FIXTURES['photo.png']));
+  // Resized: encoded.
+  const resized = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'png', width: 10, height: 10 } });
+  assert.equal(resized.width, 10);
+  assert.ok(!bytesOf(resized).equals(FIXTURES['photo.png']));
+  // Converting only WebP and AVIF: a PNG stays a PNG; converting PNG makes a JPG.
+  const skipped = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'jpeg', convertFrom: ['webp', 'avif'] } });
+  assert.equal(skipped.format, 'png');
+  assert.ok(bytesOf(skipped).equals(FIXTURES['photo.png']));
+  const converted = await send({ action: 'processAndReturnData', imageUrl: base + 'photo.png', instructions: { format: 'jpeg', convertFrom: ['png'] } });
+  assert.equal(converted.format, 'jpeg');
+  assert.deepEqual([...bytesOf(converted).subarray(0, 3)], [0xff, 0xd8, 0xff]);
+
+  // The panel sends the types chosen in Settings, only for "Original" downloads.
+  await freshPanel();
+  await ui.evaluate(() => { state.settings.convertOnDl = 'jpeg'; state.settings.convertOnDlFrom = ['webp', 'avif']; });
+  assert.deepEqual(await ui.evaluate(() => buildInstructions('original').convertFrom), ['webp', 'avif']);
+  assert.equal(await ui.evaluate(() => buildInstructions('png').convertFrom), undefined);
+  await ui.evaluate(() => { state.settings.convertOnDlFrom = null; });
+  assert.equal(await ui.evaluate(() => buildInstructions('original').convertFrom), undefined);
+  // Settings: the chips show while a conversion is chosen; the last one cannot be turned off.
+  await ui.evaluate(() => saveSettings({ convertOnDl: 'jpeg', convertOnDlFrom: null }));
+  await freshPanel();
+  await ui.click('#tab-btn-settings');
+  assert.equal(await ui.isVisible('#convert-from-row'), true);
+  for (const type of ['jpg', 'png', 'gif', 'svg', 'other']) await ui.click(`#setting-convert-from [data-type="${type}"]`);
+  await ui.click('#setting-convert-from [data-type="webp"]');
+  await ui.click('#setting-convert-from [data-type="avif"]');
+  assert.equal(await ui.getAttribute('#setting-convert-from [data-type="avif"]', 'aria-pressed'), 'true');
+  const stored = await waitFor(async () => {
+    const s = (await sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings));
+    return JSON.stringify(s.convertOnDlFrom) === '["avif"]' ? s : null;
+  });
+  assert.deepEqual(stored.convertOnDlFrom, ['avif']);
+  await ui.selectOption('#setting-convert-dl', 'none');
+  assert.equal(await ui.isVisible('#convert-from-row'), false);
+  await ui.evaluate(() => saveSettings({ convertOnDl: 'none', convertOnDlFrom: null }));
+  await ui.click('#tab-btn-images');
 });

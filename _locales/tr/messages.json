@@ -294,9 +294,6 @@
   "titleLockRatio": {
     "message": "Oranı kilitle"
   },
-  "titleSearchSimilar": {
-    "message": "Benzerini ara (Google Lens)"
-  },
   "titleCaptureDelay": {
     "message": "Yakalama gecikmesi"
   },
@@ -452,18 +449,6 @@
   },
   "captureHint": {
     "message": "Bir alan seçmek için sürükleyin · devam etmek için kaydırın · iptal için Esc"
-  },
-  "settingGoogleLens": {
-    "message": "Google Lens araması"
-  },
-  "settingGoogleLensHint": {
-    "message": "Görsel URL’leri için senin başlattığın Google Lens aramalarına izin verir"
-  },
-  "googleLensDisabled": {
-    "message": "Google Lens araması Ayarlar’da devre dışı"
-  },
-  "googleLensNeedsUrl": {
-    "message": "Google Lens için uzak bir görsel URL’si gerekir"
   },
   "cmdCaptureArea": {
     "message": "Sayfanın bir alanını yakala",
@@ -988,5 +973,127 @@
         "example": "3"
       }
     }
+  },
+  "pdfPaper": {
+    "message": "Kâğıt",
+    "description": "Capture viewer, PDF options: paper size label"
+  },
+  "pdfLetter": {
+    "message": "Letter",
+    "description": "Capture viewer, PDF options: the US Letter paper size"
+  },
+  "pdfWholeImage": {
+    "message": "Tüm görsel",
+    "description": "Capture viewer, PDF options: no paper size, the whole capture on one tall page"
+  },
+  "pdfOrientation": {
+    "message": "Yön",
+    "description": "Capture viewer, PDF options: page orientation label"
+  },
+  "pdfPortrait": {
+    "message": "Dikey",
+    "description": "Capture viewer, PDF options: portrait orientation"
+  },
+  "pdfLandscape": {
+    "message": "Yatay",
+    "description": "Capture viewer, PDF options: landscape orientation"
+  },
+  "pdfLinks": {
+    "message": "Tıklanabilir bağlantılar",
+    "description": "Capture viewer, PDF options: switch that keeps the captured page's links clickable in the PDF"
+  },
+  "pdfLinksCount": {
+    "message": "Yakalamada $COUNT$ bağlantı",
+    "description": "Capture viewer, PDF options: how many links of the page were found in the capture",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "pdfLinksNone": {
+    "message": "Bu yakalamada bağlantı yok",
+    "description": "Capture viewer, PDF options: no links were recorded with this capture (or it was cropped since)"
+  },
+  "pdfSave": {
+    "message": "PDF'yi kaydet",
+    "description": "Capture viewer, PDF options: button that makes and saves the PDF"
+  },
+  "titleRelevantOnly": {
+    "message": "Yalnızca ilgili görseller: logoları, simgeleri, avatarları ve reklamları gizler ($COUNT$)",
+    "description": "Image grid: toggle that hides page furniture (logos, icons, avatars, ads, spacers); COUNT is how many it hides",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "14"
+      }
+    }
+  },
+  "settingConvertFrom": {
+    "message": "Yalnızca dönüştür",
+    "description": "Settings, Convert on download: which source types are converted (chips)"
+  },
+  "settingConvertFromHint": {
+    "message": "Diğer türler olduğu gibi kaydedilir",
+    "description": "Settings, Convert on download: hint under the source type chips"
+  },
+  "menuSearchWith": {
+    "message": "$ENGINE$ ile ara",
+    "description": "Context menu and image button: open the image's address with one reverse image search engine; $ENGINE$ is its name (Google Lens, Bing, TinEye…)",
+    "placeholders": {
+      "engine": {
+        "content": "$1",
+        "example": "Google Lens"
+      }
+    }
+  },
+  "menuSearchImage": {
+    "message": "Bu görseli ara",
+    "description": "Context submenu and image button: reverse image search, with a list of engines to choose from"
+  },
+  "reverseSearchNeedsUrl": {
+    "message": "Tersine görsel arama bir web görseli gerektirir (http veya https)",
+    "description": "Error: reverse image search only works with images that have a web address (not inline data: images)"
+  },
+  "reverseSearchDisabled": {
+    "message": "Tersine görsel arama Ayarlar'da kapalı",
+    "description": "Notice: reverse image search is turned off in Settings"
+  },
+  "settingReverseSearch": {
+    "message": "Tersine görsel arama",
+    "description": "Settings: switch for reverse image search (off by default)"
+  },
+  "settingReverseSearchHint": {
+    "message": "Görselin adresini seçtiğin arama motorlarında açar, yalnızca tıkladığında",
+    "description": "Settings: hint under the reverse image search switch; only the image's address is sent, and only on a click"
+  },
+  "settingSearchEngines": {
+    "message": "Arama motorları",
+    "description": "Settings: label above the list of reverse image search engines to offer"
+  },
+  "captureElement": {
+    "message": "Bir öğeyi yakala",
+    "description": "Button and toolbar-icon menu: capture one element of the page (a post, a table, a chart), picked with the pointer"
+  },
+  "captureElementHint": {
+    "message": "Yakalamak için bir öğeye tıkla · daha büyük ya da küçük için tekerlek veya ↑↓ · iptal için Esc",
+    "description": "Hint shown on the page while picking an element to capture; the mouse wheel or the up/down arrow keys choose a larger or smaller element"
+  },
+  "cmdCaptureElement": {
+    "message": "Sayfanın bir öğesini yakala",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): pick an element of the page and capture it"
+  },
+  "cmdCaptureVisible": {
+    "message": "Sayfanın görünen kısmını yakala",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): capture the part of the page on screen"
+  },
+  "cmdOpenPanel": {
+    "message": "ImageToolkit panelini aç",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): open ImageToolkit's panel with the images of the page"
+  },
+  "changeShortcuts": {
+    "message": "Kısayolları değiştir",
+    "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
   }
 }

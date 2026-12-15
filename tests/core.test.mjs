@@ -132,6 +132,44 @@ test('buildFilename uses the real format and options', () => {
   assert.equal(core.sanitizeInstructions({ sourceName: 'x'.repeat(300) }).sourceName.length, 120);
 });
 
+test('file names come from the server, the URL query or the alt text when the path says nothing', () => {
+  // Content-Disposition, RFC 6266: filename* (UTF-8) wins over filename.
+  assert.equal(core.parseContentDisposition('attachment; filename="IMG 2034.jpg"'), 'IMG 2034.jpg');
+  assert.equal(core.parseContentDisposition("inline; filename*=UTF-8''caf%C3%A9.png; filename=\"cafe.png\""), 'café.png');
+  assert.equal(core.parseContentDisposition('attachment; filename=plain.gif'), 'plain.gif');
+  assert.equal(core.parseContentDisposition('inline'), '');
+  // Image services carry the real name in the query.
+  assert.equal(core.nameFromUrl('https://a.test/_next/image?url=%2Fphotos%2Fsunset-beach.jpg&w=1080&q=75'), 'sunset-beach');
+  assert.equal(core.nameFromUrl('https://a.test/render?file=cat.png'), 'cat');
+  assert.equal(core.nameFromUrl('https://a.test/photos/Sunset%20Beach.JPG'), 'Sunset Beach');
+  for (const name of ['image', '8f14e45fceea167a5a36dedd4bea2543', '123456', '1080x720', 'x', '550e8400-e29b-41d4-a716-446655440000']) {
+    assert.ok(core.isOpaqueName(name), name);
+  }
+  assert.ok(!core.isOpaqueName('kitten'));
+  const hashed = 'https://a.test/img/8f14e45fceea167a5a36dedd4bea2543.jpg';
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', serverName: 'IMG_2034.JPG', altText: 'Praia' }), 'IMG_2034.jpg');
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', altText: 'Pôr do sol na praia' }), 'Pôr do sol na praia.jpg');
+  assert.equal(core.buildFilename(hashed, { format: 'jpeg', altText: '12' }), '8f14e45fceea167a5a36dedd4bea2543.jpg');
+  // A real name in the path wins over the alt text; a generic server name changes nothing.
+  assert.equal(core.buildFilename('https://a.test/photos/kitten.jpg', { format: 'png', altText: 'Cute', serverName: 'image.jpg' }), 'kitten.png');
+  assert.equal(core.buildFilename('data:image/png;base64,AAAA', { format: 'png', sourceName: 'scan.png', altText: 'Other' }), 'scan.png');
+  assert.equal(core.buildFilename('https://a.test/x/../?', { format: 'png' }), 'image.png');
+  // Fallback for systems that refuse non-ASCII names.
+  assert.equal(core.asciiFilename('fotos/Pôr do sol – Março.png'), 'fotos/Por do sol _ Marco.png');
+  assert.equal(core.asciiFilename('日本/写真.jpg'), 'image/image.jpg');
+  assert.equal(core.asciiFilename('plain.png'), 'plain.png');
+});
+
+test('reverse image search: chosen engines in order, web images only', () => {
+  assert.deepEqual(core.searchEnginesOf({}).map((e) => e.id), ['lens']);
+  assert.deepEqual(core.searchEnginesOf({ searchEngines: ['tineye', 'nope', 'bing'] }).map((e) => e.id), ['bing', 'tineye']);
+  assert.equal(core.searchUrl('lens', 'https://a.test/x.jpg?a=1&b=2'), 'https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fa.test%2Fx.jpg%3Fa%3D1%26b%3D2');
+  assert.match(core.searchUrl('bing', 'https://a.test/x.jpg'), /^https:\/\/www\.bing\.com\/images\/search\?.*imgurl:https%3A/);
+  assert.equal(core.searchUrl('tineye', 'data:image/png;base64,AAAA'), null);
+  assert.equal(core.searchUrl('tineye', 'blob:https://a.test/1'), null);
+  assert.equal(core.searchUrl('unknown', 'https://a.test/x.jpg'), null);
+});
+
 test('calculateDimensions covers crop, fit and resize', () => {
   assert.deepEqual(core.calculateDimensions(400, 200, {}), { outWidth: 400, outHeight: 200, sx: 0, sy: 0, sw: 400, sh: 200 });
   assert.deepEqual(core.calculateDimensions(400, 200, { resizeWidth: 100 }), { outWidth: 100, outHeight: 50, sx: 0, sy: 0, sw: 400, sh: 200 });
@@ -307,4 +345,26 @@ test('templates: a screenshot or inline image takes {domain} from its page, neve
   assert.equal(name, 'example.org/My page/imagetoolkit.png');
   const remote = core.buildFilename('https://cdn.test/a/photo.jpg', { filenamePattern: 'template', filenameTemplate: '{domain}/{name}', pageHost: 'example.org', format: 'jpeg' });
   assert.equal(remote, 'cdn.test/photo.jpg');
+});
+
+test('junkReason: page furniture out, photos in (and size can redeem a suspicious name)', () => {
+  const r = (src, width = 0, height = 0, extra = {}) => core.junkReason({ src, width, height, alt: '', hint: '', ...extra });
+  assert.equal(r('https://cdn.test/photos/sunset.jpg', 1200, 800), '');
+  assert.equal(r('https://cdn.test/photos/sunset.jpg'), '', 'unknown size: kept');
+  assert.equal(r('https://cdn.test/news/facebook-ceo-portrait.jpg', 1600, 900), '');
+  assert.equal(r('https://cdn.test/cards/iconic-photo.jpg'), '', 'a word inside another word is not a match');
+  assert.equal(r('https://cdn.test/assets/logo.svg', 180, 40), 'icon');
+  assert.equal(r('https://cdn.test/assets/logo-hero.jpg', 2400, 1200), '', 'large enough to be more than a logo');
+  assert.equal(r('https://ad.doubleclick.net/x/y.gif', 300, 250), 'ad');
+  assert.equal(r('https://cdn.test/x.jpg', 300, 250, { hint: 'ad' }), 'ad');
+  assert.equal(r('https://cdn.test/t/pixel.gif?id=1'), 'tracking');
+  assert.equal(r('https://cdn.test/img/avatar/u1.jpg'), 'icon');
+  assert.equal(r('https://cdn.test/u/1.jpg', 200, 200, { hint: 'avatar' }), 'avatar');
+  assert.equal(r('https://cdn.test/u/1.jpg', 800, 800, { hint: 'avatar' }), '');
+  assert.equal(r('https://cdn.test/p.jpg', 96, 96), 'small');
+  assert.equal(r('https://cdn.test/p.jpg', 0, 0, { hint: 'tiny' }), 'small');
+  assert.equal(r('https://cdn.test/divider.png', 1200, 4), 'strip');
+  assert.equal(r('https://cdn.test/favicon.ico'), 'icon');
+  assert.equal(r('https://cdn.test/og.jpg', 0, 0, { alt: 'meta' }), '', "the page's own preview picture");
+  assert.equal(r('data:image/svg+xml;base64,AAAA', 24, 24), 'small');
 });

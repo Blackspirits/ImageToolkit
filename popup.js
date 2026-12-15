@@ -31,6 +31,7 @@ const state = {
   selected: new Set(),
   lastClickedSrc: '',
   hideDups: false,
+  relevantOnly: false, // hide logos, icons, avatars, ads and the like (ITK.junkReason)
   layout: '2col',
   sort: 'pixels',
   previewSrc: '',
@@ -226,6 +227,14 @@ function initHeader() {
     if (VIEW_MODE === 'popup') window.close();
   });
 
+  $('btn-capture-element').addEventListener('click', async () => {
+    const delay = parseInt($('capture-delay').value, 10) || 0;
+    const res = await send({ action: 'captureElement', tabId: state.tabId, delay });
+    if (res?.error) { toast(t('errorRestrictedPage'), 'error'); return; }
+    if (delay > 0) toast(`${t('captureElement')} · ${delay}s`, 'info');
+    if (VIEW_MODE === 'popup') window.close();
+  });
+
   $('btn-capture-full').addEventListener('click', async () => {
     const pending = send({ action: 'captureFullPage', tabId: state.tabId });
     // The action popup closes so the page has the keyboard (Esc there cancels); the side panel
@@ -341,6 +350,12 @@ function initImages() {
   $('btn-retry').addEventListener('click', () => scan());
   $('new-images-banner').addEventListener('click', () => scan({ keepSelection: true }));
 
+  setRelevantOnly(!!ui.relevantOnly, false);
+  $('btn-relevant').addEventListener('click', () => {
+    setRelevantOnly(!state.relevantOnly);
+    applyFilters();
+  });
+
   $('btn-hide-dupes').addEventListener('click', () => {
     state.hideDups = !state.hideDups;
     $('btn-hide-dupes').setAttribute('aria-pressed', String(state.hideDups));
@@ -374,7 +389,15 @@ function resetFilters() {
   $('atleast-row').hidden = true;
   state.hideDups = false;
   $('btn-hide-dupes').setAttribute('aria-pressed', 'false');
+  setRelevantOnly(false);
   applyFilters();
+}
+
+// "Only relevant images": hides logos, icons, avatars, ads, spacers and the like. Remembered.
+function setRelevantOnly(on, persist = true) {
+  state.relevantOnly = on;
+  $('btn-relevant').setAttribute('aria-pressed', String(on));
+  if (persist) writeUiState({ relevantOnly: on });
 }
 
 function setLayout(layout, persist = true) {
@@ -504,6 +527,7 @@ function setImages(list, error) {
     const item = {
       src: img.src,
       alt: img.alt || '',
+      hint: typeof img.hint === 'string' ? img.hint.slice(0, 12) : '',
       width: img.width || 0,
       height: img.height || 0,
       fileSize: img.fileSize || 0,
@@ -558,6 +582,7 @@ function updateDerived(img) {
     if (w >= 1.2 * h) img.shape = 'wide';
     else if (h >= 1.2 * w) img.shape = 'tall';
   }
+  img.junk = ITK.junkReason(img);
 }
 
 function populateDomains() {
@@ -617,6 +642,7 @@ function matchesFilters(img) {
   const query = $('filter-url').value.trim().toLowerCase();
 
   if (state.hideDups && img.isDuplicate) return false;
+  if (state.relevantOnly && img.junk) return false;
   if (type !== 'all') {
     if (type === 'other' ? ITK.KNOWN_TYPES.includes(img.type) : img.type !== type) return false;
   }
@@ -640,7 +666,16 @@ function matchesFilters(img) {
   return true;
 }
 
+// How many images the "only relevant" switch hides (sizes found later can change it).
+function updateJunkCount() {
+  const n = state.images.filter((i) => i.junk).length;
+  $('junk-count').textContent = String(n);
+  $('btn-relevant').title = t('titleRelevantOnly', [String(n)]);
+  $('btn-relevant').setAttribute('aria-label', t('titleRelevantOnly', [String(n)]));
+}
+
 function applyFilters({ animate = false } = {}) {
+  updateJunkCount();
   state.filtered = state.images.filter(matchesFilters);
   if (state.sort === 'pixels') state.filtered.sort((a, b) => b.pixels - a.pixels || a.index - b.index);
   else state.filtered.sort((a, b) => a.index - b.index);
@@ -710,7 +745,7 @@ function createCard(img) {
     el('button', { class: 'gact gact-extra', 'data-act': 'open', tabindex: '-1', title: t('titleOpenTab'), 'aria-label': t('titleOpenTab') }, icon('external')),
     // Only web addresses can be shared as a link (an inline image's data: URL is the whole file).
     /^https?:/i.test(img.src) && el('button', { class: 'gact gact-extra', 'data-act': 'link', tabindex: '-1', title: t('copyLink'), 'aria-label': t('copyLink') }, icon('link')),
-    el('button', { class: 'gact gact-extra', 'data-act': 'lens', tabindex: '-1', title: t('titleSearchSimilar'), 'aria-label': t('titleSearchSimilar') }, icon('lens')),
+    el('button', { class: 'gact gact-extra', 'data-act': 'lens', tabindex: '-1', title: searchTitle(), 'aria-label': searchTitle() }, icon('lens')),
   ]);
 
   const info = el('div', { class: 'ginfo' }, [el('div', { class: 'gname' }), el('div', { class: 'gmeta' })]);
@@ -722,7 +757,9 @@ function updateCard(card, img) {
   card.classList.toggle('selected', selected);
   card.classList.toggle('is-dup', img.isDuplicate);
   card.querySelector('.gcheck').setAttribute('aria-checked', String(selected));
-  card.querySelector('[data-act="lens"]').hidden = !state.settings.enableGoogleLens || img.src.startsWith('data:');
+  const lens = card.querySelector('[data-act="lens"]');
+  lens.hidden = !canSearch(img.src);
+  if (lens.title !== searchTitle()) { lens.title = searchTitle(); lens.setAttribute('aria-label', lens.title); }
 
   const name = card.querySelector('.gname');
   name.textContent = img.name;
@@ -832,7 +869,7 @@ function onGridClick(e) {
   if (action === 'download') { openDownloadMenu(e.target.closest('[data-act]'), img); return; }
   if (action === 'open') { chrome.tabs.create({ url: img.src, active: false }); return; }
   if (action === 'link') { copyLink(img.src); return; }
-  if (action === 'lens') { openLens(img.src); return; }
+  if (action === 'lens') { searchImage(e.target.closest('[data-act]'), img.src); return; }
   openPreview(img.src);
 }
 
@@ -943,6 +980,11 @@ function openDownloadMenu(anchor, img) {
   const menu = el('div', { class: 'menu', role: 'menu' }, items.map(([value, label, hint]) =>
     el('button', { class: 'menu-item', role: 'menuitem', onclick: () => { closeMenu(); downloadOne(img, value); } },
       [el('span', { text: label }), hint ? el('small', { text: hint }) : null])));
+  showMenu(anchor, menu);
+}
+
+// Below the button, or above it when there is no room; never outside the window.
+function showMenu(anchor, menu) {
   document.body.append(menu);
   const rect = anchor.getBoundingClientRect();
   const width = menu.offsetWidth, height = menu.offsetHeight;
@@ -955,6 +997,80 @@ function openDownloadMenu(anchor, img) {
 
 document.addEventListener('pointerdown', (e) => { if (openMenu && !openMenu.contains(e.target)) closeMenu(); });
 
+// ---------- Reverse image search ----------
+// Off by default. On, the image's address (never the file) opens with one engine directly, or a
+// menu of the engines chosen in Settings.
+const canSearch = (src) => !!state.settings.enableGoogleLens && /^https?:/i.test(src);
+function searchTitle() {
+  const engines = ITK.searchEnginesOf(state.settings);
+  return engines.length === 1 ? t('menuSearchWith', [engines[0].name]) : t('menuSearchImage');
+}
+
+function searchImage(anchor, src) {
+  if (!state.settings.enableGoogleLens) { toast(t('reverseSearchDisabled'), 'info'); return; }
+  if (!/^https?:/i.test(src)) { toast(t('reverseSearchNeedsUrl'), 'info'); return; }
+  const open = (id) => chrome.tabs.create({ url: ITK.searchUrl(id, src), active: true });
+  const engines = ITK.searchEnginesOf(state.settings);
+  if (engines.length === 1) { open(engines[0].id); return; }
+  closeMenu();
+  showMenu(anchor, el('div', { class: 'menu', role: 'menu', 'aria-label': t('menuSearchImage') }, engines.map((engine) =>
+    el('button', { class: 'menu-item', role: 'menuitem', 'data-engine': engine.id, onclick: () => { closeMenu(); open(engine.id); } }, [el('span', { text: engine.name })]))));
+}
+
+// The engines offered; at least one stays chosen.
+function initSearchEngines() {
+  const group = $('setting-search-engines');
+  group.replaceChildren(...ITK.SEARCH_ENGINES.map((engine) => el('button', { class: 'chip', 'data-engine': engine.id, text: engine.name })));
+  const paint = () => {
+    const on = ITK.searchEnginesOf(state.settings).map((engine) => engine.id);
+    group.querySelectorAll('.chip').forEach((chip) => chip.setAttribute('aria-pressed', String(on.includes(chip.dataset.engine))));
+    $('search-engines-row').hidden = !$('setting-google-lens').checked;
+  };
+  group.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    const on = new Set(ITK.searchEnginesOf(state.settings).map((engine) => engine.id));
+    if (on.has(chip.dataset.engine)) on.delete(chip.dataset.engine); else on.add(chip.dataset.engine);
+    if (!on.size) return;
+    state.settings.searchEngines = ITK.SEARCH_ENGINES.filter((engine) => on.has(engine.id)).map((engine) => engine.id);
+    saveSettings({ searchEngines: state.settings.searchEngines });
+    paint();
+    renderGrid(false);
+  });
+  $('setting-google-lens').addEventListener('change', paint);
+  paint();
+}
+
+// "Convert on download" for some source types only (WebP and AVIF to JPG, say): the rest keep
+// their bytes. All pressed (the default) converts everything; the last one cannot be unpressed.
+const CONVERT_TYPES = ['jpg', 'png', 'webp', 'avif', 'gif', 'svg', 'other'];
+function convertFromSetting(settings = state.settings) {
+  const list = Array.isArray(settings.convertOnDlFrom) ? settings.convertOnDlFrom.filter((t) => CONVERT_TYPES.includes(t)) : [];
+  return list.length && list.length < CONVERT_TYPES.length ? list : null;
+}
+
+function initConvertFrom() {
+  const group = $('setting-convert-from');
+  const paint = () => {
+    const on = convertFromSetting() || CONVERT_TYPES;
+    group.querySelectorAll('.chip').forEach((chip) => chip.setAttribute('aria-pressed', String(on.includes(chip.dataset.type))));
+    $('convert-from-row').hidden = $('setting-convert-dl').value === 'none';
+  };
+  group.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    const on = new Set(convertFromSetting() || CONVERT_TYPES);
+    if (on.has(chip.dataset.type)) on.delete(chip.dataset.type); else on.add(chip.dataset.type);
+    if (!on.size) return;
+    const list = CONVERT_TYPES.filter((t) => on.has(t));
+    saveSettings({ convertOnDlFrom: list.length === CONVERT_TYPES.length ? null : list });
+    state.settings.convertOnDlFrom = list.length === CONVERT_TYPES.length ? null : list;
+    paint();
+  });
+  $('setting-convert-dl').addEventListener('change', paint);
+  paint();
+}
+
 // ============================================================
 // Downloads
 // ============================================================
@@ -963,9 +1079,12 @@ function buildInstructions(format, img = null, index = 0) {
   const s = state.settings;
   let fmt = format;
   // "Convert on download" only applies when the user asked for the original format.
-  if (fmt === 'original' && s.convertOnDl && s.convertOnDl !== 'none') fmt = s.convertOnDl;
+  const converting = fmt === 'original' && s.convertOnDl && s.convertOnDl !== 'none';
+  if (converting) fmt = s.convertOnDl;
   // "Original" keeps the exact bytes; the background picks the extension from the real content type.
   const ins = fmt === 'original' ? { passthrough: true } : { format: fmt === 'jpg' ? 'jpeg' : fmt, quality: s.defaultQuality / 100 };
+  // Only some source types converted: the background checks the real type of each file.
+  if (converting && convertFromSetting(s)) ins.convertFrom = convertFromSetting(s);
   ins.silent = true;
   const page = pageOf(img);
   Object.assign(ins, {
@@ -975,6 +1094,8 @@ function buildInstructions(format, img = null, index = 0) {
     knownHeight: img?.height || 0,
     index,
   });
+  // A name for files whose URL has none (a hash, /image?id=5). 'icon'/'meta' only mark the source.
+  if (img?.alt && !['icon', 'meta'].includes(img.alt)) ins.altText = img.alt;
   return ins;
 }
 
@@ -1029,12 +1150,6 @@ async function copyText(text) {
   } catch {
     await call({ action: 'copyTextToClipboard', text });
   }
-}
-
-function openLens(src) {
-  if (!state.settings.enableGoogleLens) { toast(t('googleLensDisabled'), 'info'); return; }
-  if (!/^https?:/i.test(src)) { toast(t('googleLensNeedsUrl'), 'info'); return; }
-  chrome.tabs.create({ url: `https://lens.google.com/uploadbyurl?url=${encodeURIComponent(src)}`, active: true });
 }
 
 function openEditor(src, img) {
@@ -1176,6 +1291,7 @@ function zipEntryName(img, ins, result, index, used) {
     filenamePrefix: s.filenamePrefix,
     filenameTemplate: s.filenameTemplate,
     subfolder: '',
+    serverName: result.serverName,
     format: result.format,
     knownWidth: result.width || img.width,
     knownHeight: result.height || img.height,
@@ -1220,7 +1336,7 @@ function initPreview() {
   $('preview-link').addEventListener('click', withImage((img) => copyLink(img.src)));
   $('preview-resize').addEventListener('click', withImage((img) => { openEditor(img.src, img); closePreview(); }));
   $('preview-open').addEventListener('click', withImage((img) => chrome.tabs.create({ url: img.src, active: false })));
-  $('preview-lens').addEventListener('click', withImage((img) => openLens(img.src)));
+  $('preview-lens').addEventListener('click', withImage((img) => searchImage($('preview-lens'), img.src)));
   $('preview-modal').addEventListener('keydown', trapFocus);
 }
 
@@ -1285,7 +1401,9 @@ function openPreview(src) {
   stage.alt = img.alt || img.name;
   $('preview-filename').textContent = img.name;
   $('preview-filename').title = img.src;
-  $('preview-lens').hidden = !state.settings.enableGoogleLens || img.src.startsWith('data:');
+  $('preview-lens').hidden = !canSearch(img.src);
+  $('preview-lens').title = searchTitle();
+  $('preview-lens').setAttribute('aria-label', searchTitle());
   $('preview-link').hidden = !/^https?:/i.test(img.src);
   refreshPreviewMeta();
   if ($('preview-modal').hidden) {
@@ -1653,12 +1771,14 @@ function initSettings() {
   bind('setting-open-sidepanel', 'openAsSidePanel', ...asChecked);
   bind('setting-show-notif', 'showNotification', ...asChecked);
   bind('setting-google-lens', 'enableGoogleLens', ...asChecked);
+  initSearchEngines();
   bind('setting-save-as', 'saveAs', ...asChecked);
   bind('setting-zip-default', 'zipDefault', ...asChecked);
   bind('setting-subfolder', 'subfolder', ...asValue(''));
   bind('setting-filename', 'filenamePattern', ...asValue('original'));
   bind('setting-prefix', 'filenamePrefix', ...asValue('img_'));
   bind('setting-convert-dl', 'convertOnDl', ...asValue('none'));
+  initConvertFrom();
 
   bind('setting-template', 'filenameTemplate', ...asValue('{name}'));
   initTemplateEditor();
@@ -1787,12 +1907,15 @@ function renderCustomPresets() {
 
 function showAbout() {
   $('version-text').textContent = `v${chrome.runtime.getManifest().version}`;
+  // The shortcuts set (chrome://extensions/shortcuts), and a way to change them.
+  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage' };
   chrome.commands?.getAll?.().then((commands) => {
-    const shortcut = commands.find((c) => c.name === 'capture-area')?.shortcut;
-    if (shortcut) {
-      $('shortcut-key').textContent = shortcut;
-      $('shortcut-row').hidden = false;
-    }
+    const rows = commands.filter((c) => c.shortcut && LABELS[c.name]).map((c) => el('p', { class: 'about-shortcut', 'data-command': c.name }, [
+      icon('keyboard'), el('span', { text: t(LABELS[c.name]) }), el('kbd', { text: c.shortcut }),
+    ]));
+    const change = el('button', { class: 'btn btn-ghost btn-sm', id: 'btn-shortcuts', text: t('changeShortcuts'),
+      onclick: () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts', active: true }) });
+    $('shortcut-list').replaceChildren(...rows, change);
   }).catch(() => {});
 }
 
