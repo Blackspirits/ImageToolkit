@@ -1,7 +1,7 @@
 // ============================================================
 // ImageToolkit – Offscreen Engine
 // Canvas-based conversion · Resize · Crop · Clipboard fallback
-// Requires lib/core.js, lib/handoff.js, lib/history.js and lib/gif.js.
+// Requires lib/core.js, lib/handoff.js, lib/history.js, lib/gif.js, lib/webm.js and lib/recording.js.
 // ============================================================
 
 'use strict';
@@ -325,10 +325,12 @@ async function historySave({ key, site = '', title = '' }) {
   const meta = await ITK.handoff.getMeta(key).catch(() => null);
   const list = Array.isArray(value) ? value : [value];
   const parts = await Promise.all(list.map(async (item) => (item instanceof Blob ? item : (await fetch(item)).blob())));
-  const first = await createImageBitmap(parts[0]);
-  const width = first.width;
+  // A video has no picture to decode here: its first frame was kept as a poster.
+  const video = meta?.video && meta.poster instanceof Blob ? meta.video : null;
+  const first = await createImageBitmap(video ? meta.poster : parts[0]);
+  const width = video ? video.width : first.width;
   const sizes = Array.isArray(meta?.sizes) && meta.sizes.length === parts.length ? meta.sizes : null;
-  let height = first.height;
+  let height = video ? video.height : first.height;
   if (parts.length > 1) {
     height = 0;
     for (let i = 0; i < parts.length; i++) {
@@ -396,25 +398,43 @@ async function handleCrop(message) {
   return canvas.toDataURL('image/png');
 }
 
-// ---------- Recording the tab (animated GIF) ----------
-// The tab's video (tab capture) is sampled a few times a second, scaled down and encoded into
-// the GIF as it comes, so only the file itself grows. Without tab capture (no permission for
-// that tab), the service worker sends screenshots instead (record-frame). Every second the
-// service worker hears how it goes (record-tick): it keeps the time limit and the toolbar badge.
-const RECORD_MAX_BYTES = 80 * 1024 * 1024;
+// ---------- Recording the tab (animated GIF or WebM video) ----------
+// The tab's video (tab capture) is sampled a few times a second, scaled down and encoded as it
+// comes, so only the file itself grows: into a GIF, or with WebCodecs (VP9, else VP8) into a
+// WebM video. Without tab capture (no permission for that tab), the service worker sends
+// screenshots instead (record-frame). An area of the tab can be recorded instead of all of it
+// (crop: fractions of the tab). Every second the service worker hears how it goes
+// (record-tick): it keeps the time limit and the toolbar badge.
+const RECORD_MAX_BYTES = { gif: 80 * 1024 * 1024, webm: 400 * 1024 * 1024 };
 let recorder = null;
 
-async function recordStart({ streamId = null, maxWidth = 960, maxHeight = 960, fps = 10 }) {
-  if (recorder) recordDrop(recorder);
+// Fractions of the frame, kept inside it; null for the whole frame.
+function cleanCrop(crop) {
+  if (!crop) return null;
+  const n = (v) => Math.min(1, Math.max(0, Number(v) || 0));
+  const x = n(crop.x), y = n(crop.y);
+  const width = Math.min(1 - x, n(crop.width)), height = Math.min(1 - y, n(crop.height));
+  return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
+async function recordStart({ streamId = null, format = 'gif', maxWidth = 960, maxHeight = 960, fps = 10, crop = null, tabWidth = 0, tabHeight = 0 }) {
+  if (recorder) recordDiscard(recorder);
   const rec = {
-    encoder: null, ctx: null, width: 0, height: 0, frames: 0, lastAt: -Infinity,
-    interval: 1000 / Math.max(1, Math.min(30, fps)), maxWidth, maxHeight,
-    stream: null, reader: null, ticker: null, ended: '', stopped: false,
+    format: format === 'webm' ? 'webm' : 'gif',
+    gif: null, video: null, ctx: null, width: 0, height: 0, frames: 0, lastAt: -Infinity, startAt: 0,
+    interval: 1000 / Math.max(1, Math.min(30, fps)), fps, maxWidth, maxHeight, crop: cleanCrop(crop),
+    stream: null, reader: null, ticker: null, ended: '', stopped: false, poster: null,
   };
+  if (rec.format === 'webm') {
+    rec.codec = await ITK.recording.pickCodec(Math.min(maxWidth, 1920), Math.min(maxHeight, 1080), fps);
+    if (!rec.codec) throw new Error('This browser cannot encode video');
+  }
   if (streamId) {
+    // At the tab's own size (device pixels), so an area is cut from the sharpest picture.
+    const size = tabWidth > 0 && tabHeight > 0 ? { maxWidth: Math.round(tabWidth), maxHeight: Math.round(tabHeight) } : {};
     rec.stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId, maxFrameRate: Math.ceil(fps) } },
+      video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId, maxFrameRate: Math.ceil(fps), ...size } },
     });
     const [track] = rec.stream.getVideoTracks();
     // The tab closed, or its capture was taken over: the recording ends here.
@@ -424,7 +444,7 @@ async function recordStart({ streamId = null, maxWidth = 960, maxHeight = 960, f
   recorder = rec;
   if (rec.reader) readTabFrames(rec);
   rec.ticker = setInterval(() => recordTick(rec), 1000);
-  return { success: true };
+  return { success: true, codec: rec.codec || 'gif' };
 }
 
 async function readTabFrames(rec) {
@@ -460,23 +480,68 @@ async function recordFrame({ dataUrl, at }) {
 // fitted in, centred.
 function recordDraw(rec, source, sourceWidth, sourceHeight, at) {
   if (!(sourceWidth > 0 && sourceHeight > 0) || rec.ended) return;
-  if (!rec.encoder) {
-    const scale = Math.min(1, rec.maxWidth / sourceWidth, rec.maxHeight / sourceHeight);
-    rec.width = Math.max(1, Math.round(sourceWidth * scale));
-    rec.height = Math.max(1, Math.round(sourceHeight * scale));
-    rec.ctx = new OffscreenCanvas(rec.width, rec.height).getContext('2d', { alpha: false, willReadFrequently: true });
-    rec.ctx.imageSmoothingQuality = 'high';
-    rec.encoder = new ITK.gif.GifEncoder(rec.width, rec.height);
-  }
+  const crop = rec.crop || { x: 0, y: 0, width: 1, height: 1 };
+  const sx = crop.x * sourceWidth, sy = crop.y * sourceHeight;
+  const sw = Math.max(1, crop.width * sourceWidth), sh = Math.max(1, crop.height * sourceHeight);
+  if (!rec.ctx) recordSetup(rec, sw, sh, at);
+  // The video encoder fell behind (a slow computer): this frame is skipped, the last one stays.
+  if (rec.video && rec.video.encoder.encodeQueueSize > 6) return;
   const { ctx, width, height } = rec;
-  const scale = Math.min(width / sourceWidth, height / sourceHeight);
-  const w = sourceWidth * scale, h = sourceHeight * scale;
+  const scale = Math.min(width / sw, height / sh);
+  const w = sw * scale, h = sh * scale;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
-  if (rec.encoder.addFrame(ctx.getImageData(0, 0, width, height).data, at)) rec.frames++;
+  ctx.drawImage(source, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h);
+  if (rec.gif) {
+    if (rec.gif.addFrame(ctx.getImageData(0, 0, width, height).data, at)) rec.frames++;
+    if (rec.gif.out.length > RECORD_MAX_BYTES.gif) { rec.ended = 'size'; recordTick(rec); }
+  } else if (recordEncode(rec, at)) {
+    rec.frames++;
+  }
+  if (!rec.poster) rec.poster = ctx.canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }).catch(() => null);
   rec.lastAt = at;
-  if (rec.encoder.out.length > RECORD_MAX_BYTES) { rec.ended = 'size'; recordTick(rec); }
+}
+
+function recordSetup(rec, sw, sh, at) {
+  const scale = Math.min(1, rec.maxWidth / sw, rec.maxHeight / sh);
+  let width = Math.max(1, Math.round(sw * scale)), height = Math.max(1, Math.round(sh * scale));
+  if (rec.format === 'webm') { width = ITK.recording.even(width); height = ITK.recording.even(height); }
+  rec.width = width;
+  rec.height = height;
+  rec.startAt = at;
+  rec.ctx = new OffscreenCanvas(width, height).getContext('2d', { alpha: false, willReadFrequently: rec.format === 'gif' });
+  rec.ctx.imageSmoothingQuality = 'high';
+  if (rec.format === 'gif') {
+    rec.gif = new ITK.gif.GifEncoder(width, height);
+    return;
+  }
+  const out = ITK.recording.collector((bytes) => {
+    if (bytes > RECORD_MAX_BYTES.webm && !rec.ended) { rec.ended = 'size'; recordTick(rec); }
+  });
+  const encoder = new VideoEncoder({
+    output: (chunk) => out.output(chunk),
+    error: (err) => { rec.ended ||= err.message || 'error'; recordTick(rec); },
+  });
+  encoder.configure(ITK.recording.videoConfig(rec.codec, width, height, rec.fps));
+  rec.video = { encoder, out, lastKey: -Infinity, lastTime: -1 };
+}
+
+// Into the video, at its time since the first frame; a key frame every two seconds, so a cut
+// or a seek never has far to go.
+function recordEncode(rec, at) {
+  const video = rec.video;
+  const time = Math.max(0, at - rec.startAt);
+  if (time <= video.lastTime || video.encoder.state !== 'configured') return false;
+  const key = time - video.lastKey >= ITK.recording.KEY_FRAME_MS;
+  if (key) video.lastKey = time;
+  const frame = new VideoFrame(rec.ctx.canvas, { timestamp: Math.round(time * 1000) });
+  try {
+    video.encoder.encode(frame, { keyFrame: key });
+  } finally {
+    frame.close();
+  }
+  video.lastTime = time;
+  return true;
 }
 
 function recordTick(rec) {
@@ -492,16 +557,43 @@ function recordDrop(rec) {
   if (recorder === rec) recorder = null;
 }
 
-// The GIF goes into the handoff store, for the viewer. discard: nothing is kept.
+function recordDiscard(rec) {
+  recordDrop(rec);
+  if (rec.video?.encoder.state !== 'closed') rec.video?.encoder.close();
+  rec.video = rec.gif = null;
+}
+
+// The recording goes into the handoff store, for the viewer. discard: nothing is kept.
 async function recordStop({ discard = false } = {}) {
   const rec = recorder;
   if (!rec) return { error: 'notRecording' };
   recordDrop(rec);
-  if (discard || !rec.encoder?.frames) return { frames: 0 };
-  const { bytes, frames, duration } = rec.encoder.finish(Date.now());
-  rec.encoder = null;
-  const blob = new Blob([bytes], { type: 'image/gif' });
+  if (discard || !rec.frames) {
+    recordDiscard(rec);
+    return { frames: 0 };
+  }
+  const endAt = Date.now();
+  let blob, meta, frames, duration;
+  if (rec.gif) {
+    const result = rec.gif.finish(endAt);
+    rec.gif = null;
+    ({ frames, duration } = result);
+    blob = new Blob([result.bytes], { type: 'image/gif' });
+    meta = { animation: { frames, duration } };
+  } else {
+    const { encoder, out } = rec.video;
+    // The last picture lasts until the recording stopped.
+    if (endAt - rec.lastAt > 50) recordEncode(rec, endAt);
+    await encoder.flush();
+    encoder.close();
+    rec.video = null;
+    frames = rec.frames;
+    duration = endAt - rec.startAt;
+    const bytes = ITK.webm.write({ codec: rec.codec, width: rec.width, height: rec.height, frames: out.frames, duration });
+    blob = new Blob([bytes], { type: 'video/webm' });
+    meta = { video: { frames, duration, codec: rec.codec, width: rec.width, height: rec.height }, poster: await rec.poster };
+  }
   const key = await ITK.handoff.put(blob, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS });
-  await ITK.handoff.setMeta(key, { animation: { frames, duration } }).catch(() => {});
-  return { key, width: rec.width, height: rec.height, frames, duration, size: blob.size };
+  await ITK.handoff.setMeta(key, meta).catch(() => {});
+  return { key, width: rec.width, height: rec.height, frames, duration, size: blob.size, format: rec.format };
 }

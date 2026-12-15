@@ -1128,7 +1128,7 @@
     "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   },
   "recordTab": {
-    "message": "تسجيل علامة التبويب (GIF)",
+    "message": "تسجيل علامة التبويب",
     "description": "Button and menu item: start recording the current tab as an animated GIF"
   },
   "recordStop": {
@@ -1162,7 +1162,71 @@
     }
   },
   "cmdRecordTab": {
-    "message": "تسجيل علامة التبويب بصيغة GIF (بدء/إيقاف)",
+    "message": "تسجيل علامة التبويب (بدء/إيقاف)",
     "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
+  },
+  "recordArea": {
+    "message": "تسجيل منطقة",
+    "description": "Record menu button and toolbar-icon menu item: choose an area of the tab, then record only that area."
+  },
+  "recordWholeTab": {
+    "message": "علامة التبويب كاملة",
+    "description": "Record menu button: record the whole tab."
+  },
+  "recordAreaHint": {
+    "message": "اسحب لاختيار المنطقة المراد تسجيلها · Esc للإلغاء",
+    "description": "Hint shown on the page while choosing the area to record."
+  },
+  "recordAction": {
+    "message": "تسجيل",
+    "description": "Button on the page, under the chosen area: start recording it."
+  },
+  "recordFormat": {
+    "message": "صيغة التسجيل",
+    "description": "Accessible name of the GIF / WebM choice in the record menu."
+  },
+  "recordWebm": {
+    "message": "فيديو WebM",
+    "description": "Record menu: the WebM video format (next to GIF)."
+  },
+  "recordGifHint": {
+    "message": "يعمل في أي مكان، حتى في المحادثات والمستندات. حتى دقيقة واحدة.",
+    "description": "Record menu, under the format choice, when GIF is chosen."
+  },
+  "recordWebmHint": {
+    "message": "أكثر سلاسة وملفات أصغر بكثير، حتى 5 دقائق. يعمل في المتصفحات ومعظم مشغلات الفيديو.",
+    "description": "Record menu, under the format choice, when WebM video is chosen."
+  },
+  "cmdRecordArea": {
+    "message": "تسجيل منطقة من علامة التبويب",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts)."
+  },
+  "trimAction": {
+    "message": "تقصير",
+    "description": "Viewer button for a recording: cut its start and end (not crop the picture)."
+  },
+  "trimTitle": {
+    "message": "تقصير التسجيل",
+    "description": "Accessible name of the bar that cuts a recording."
+  },
+  "trimStart": {
+    "message": "البداية",
+    "description": "Cut bar: the slider for where the kept part starts."
+  },
+  "trimEnd": {
+    "message": "النهاية",
+    "description": "Cut bar: the slider for where the kept part ends."
+  },
+  "trimApply": {
+    "message": "الاحتفاظ بهذا الجزء",
+    "description": "Cut bar button: keep only the part between start and end."
+  },
+  "trimDone": {
+    "message": "تم تقصير التسجيل",
+    "description": "Notice after a recording was cut, followed by its new length and size."
+  },
+  "trimFailed": {
+    "message": "تعذّر تقصير التسجيل",
+    "description": "Error when a recording could not be cut."
   }
 }

@@ -1,32 +1,32 @@
-# Translation Audit — 2.8.0
+# Translation Audit — 2.9.0
 
-Total keys: 301  
-Audit date: 2026-12-14
+Total keys: 317  
+Audit date: 2026-12-15
 
 ## Coverage
 
-All 18 locale packs have 301/301 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
+All 18 locale packs have 317/317 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
 
 | Locale | Keys | Identical to EN |
 |--------|------|-----------------|
-| ar | 301 | 3 |
-| de | 301 | 27 |
-| en | 301 | — |
-| es | 301 | 13 |
-| fr | 301 | 18 |
-| it | 301 | 14 |
-| ja | 301 | 4 |
-| ko | 301 | 4 |
-| nl | 301 | 17 |
-| pl | 301 | 10 |
-| pt_BR | 301 | 11 |
-| pt_PT | 301 | 11 |
-| ru | 301 | 3 |
-| tr | 301 | 10 |
-| uk | 301 | 3 |
-| vi | 301 | 11 |
-| zh_CN | 301 | 2 |
-| zh_TW | 301 | 3 |
+| ar | 317 | 3 |
+| de | 317 | 27 |
+| en | 317 | — |
+| es | 317 | 13 |
+| fr | 317 | 18 |
+| it | 317 | 14 |
+| ja | 317 | 4 |
+| ko | 317 | 4 |
+| nl | 317 | 17 |
+| pl | 317 | 10 |
+| pt_BR | 317 | 11 |
+| pt_PT | 317 | 11 |
+| ru | 317 | 3 |
+| tr | 317 | 11 |
+| uk | 317 | 3 |
+| vi | 317 | 11 |
+| zh_CN | 317 | 2 |
+| zh_TW | 317 | 3 |
 
 ## Why "identical to EN" ≠ "untranslated"
 
@@ -55,6 +55,7 @@ The following items in `resize.html` are **not** routed through `messages.json`:
 
 ## Changelog
 
+- v2.9.0: 317 keys (+16). Recording as WebM (format choice and hints), recording an area (menu, hint, button, shortcut description), cutting a recording in the viewer (cut, start, end, apply, done, failed); `recordTab` no longer says "(GIF)". The cut is worded so it does not clash with crop (es Acortar, pl Skróć, ru Укоротить, uk Скоротити, ar تقصير, ko 구간 자르기, vi Cắt bớt). All translated in the 18 locales.
 - v2.8.0: 301 keys (+16). Capture history (title, empty state, clear with confirmation, delete, gone, setting and hint) and recording the tab as a GIF (start, stop, recording bar, toolbar tooltip, error, viewer title, frame count, shortcut description), all translated in the 18 locales.
 - v2.7.0: 285 keys (+13, −5). Reverse image search with several engines (replaces the five Google Lens strings), element capture and its hint, shortcut descriptions (open panel, element, visible part), change shortcuts, all translated in the 18 locales.
 - v2.6.0: 277 keys (+13). PDF options (paper, Letter, whole image, orientation, portrait/landscape, clickable links and their count, save), "only relevant images" switch, convert-on-download source types, all translated in the 18 locales.

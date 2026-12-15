@@ -4,7 +4,7 @@ Ready to paste into the *Privacy practices* tab of the developer dashboard.
 
 ## Single purpose
 
-ImageToolkit finds, converts, edits and saves the images of the pages you visit: it lists a page's images, converts and resizes them locally, captures the screen (or records the tab as a GIF), and lets you crop and annotate the result before saving.
+ImageToolkit finds, converts, edits and saves the images of the pages you visit: it lists a page's images, converts and resizes them locally, captures the screen (or records the tab, or an area of it, as a GIF or WebM video), and lets you crop and annotate the result before saving.
 
 ## Permission justifications
 
@@ -24,7 +24,7 @@ Adds the "Save image as…" right-click menu on images and the capture actions o
 Saves the user's preferences (`chrome.storage.sync`) and short-lived state (`chrome.storage.session`).
 
 **`offscreen`**
-Runs the Canvas API in the background for conversion, stitching full-page captures, encoding tab recordings as GIF and writing to the clipboard from a service worker.
+Runs the Canvas API in the background for conversion, stitching full-page captures, encoding tab recordings as GIF or WebM and writing to the clipboard from a service worker.
 
 **`declarativeNetRequestWithHostAccess`**
 One rule, limited to image requests made by the extension's own pages (`initiatorDomains` = the extension's id): it removes the `Cookie` request header and `Set-Cookie` response header, so the thumbnails and previews the panel loads by itself never carry the user's cookies. It does not read, block or redirect any request, and never touches the requests of web pages.
@@ -39,7 +39,7 @@ Confirms saves and copies started from the right-click menu, and reports errors 
 Shows the extension as a docked side panel.
 
 **`tabCapture`**
-Records the tab as an animated GIF, only when the user starts a recording (the record button, the toolbar-icon menu or a keyboard shortcut), for one minute at most. Chrome shows its recording indicator on the tab while it lasts. No sound is captured. The frames are encoded into a GIF locally, in the extension's offscreen document, and are never sent anywhere; the GIF opens in the extension's capture viewer and is written to the user's files only if they save it.
+Records the tab, or an area of it the user drags, as an animated GIF or a WebM video, only when the user starts a recording (the record button, the toolbar-icon menu or a keyboard shortcut), for one minute (GIF) or five minutes (WebM) at most. Chrome shows its recording indicator on the tab while it lasts. No sound is captured. The frames are encoded into a GIF or WebM file locally, in the extension's offscreen document, and are never sent anywhere; the recording opens in the extension's capture viewer and is written to the user's files only if they save it.
 
 ## Remote code
 
