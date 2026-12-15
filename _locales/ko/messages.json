@@ -1128,7 +1128,7 @@
     "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   },
   "recordTab": {
-    "message": "탭 녹화 (GIF)",
+    "message": "탭 녹화",
     "description": "Button and menu item: start recording the current tab as an animated GIF"
   },
   "recordStop": {
@@ -1162,7 +1162,71 @@
     }
   },
   "cmdRecordTab": {
-    "message": "탭을 GIF로 녹화 (시작/중지)",
+    "message": "탭 녹화 (시작/중지)",
     "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
+  },
+  "recordArea": {
+    "message": "영역 녹화",
+    "description": "Record menu button and toolbar-icon menu item: choose an area of the tab, then record only that area."
+  },
+  "recordWholeTab": {
+    "message": "탭 전체",
+    "description": "Record menu button: record the whole tab."
+  },
+  "recordAreaHint": {
+    "message": "드래그하여 녹화할 영역 선택 · Esc로 취소",
+    "description": "Hint shown on the page while choosing the area to record."
+  },
+  "recordAction": {
+    "message": "녹화",
+    "description": "Button on the page, under the chosen area: start recording it."
+  },
+  "recordFormat": {
+    "message": "녹화 형식",
+    "description": "Accessible name of the GIF / WebM choice in the record menu."
+  },
+  "recordWebm": {
+    "message": "WebM 동영상",
+    "description": "Record menu: the WebM video format (next to GIF)."
+  },
+  "recordGifHint": {
+    "message": "채팅과 문서를 포함해 어디서나 재생됩니다. 최대 1분.",
+    "description": "Record menu, under the format choice, when GIF is chosen."
+  },
+  "recordWebmHint": {
+    "message": "더 부드럽고 파일이 훨씬 작습니다. 최대 5분. 브라우저와 대부분의 동영상 플레이어에서 재생됩니다.",
+    "description": "Record menu, under the format choice, when WebM video is chosen."
+  },
+  "cmdRecordArea": {
+    "message": "탭의 영역 녹화",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts)."
+  },
+  "trimAction": {
+    "message": "구간 자르기",
+    "description": "Viewer button for a recording: cut its start and end (not crop the picture)."
+  },
+  "trimTitle": {
+    "message": "녹화 구간 자르기",
+    "description": "Accessible name of the bar that cuts a recording."
+  },
+  "trimStart": {
+    "message": "시작",
+    "description": "Cut bar: the slider for where the kept part starts."
+  },
+  "trimEnd": {
+    "message": "끝",
+    "description": "Cut bar: the slider for where the kept part ends."
+  },
+  "trimApply": {
+    "message": "이 부분 남기기",
+    "description": "Cut bar button: keep only the part between start and end."
+  },
+  "trimDone": {
+    "message": "녹화 구간을 잘랐습니다",
+    "description": "Notice after a recording was cut, followed by its new length and size."
+  },
+  "trimFailed": {
+    "message": "녹화 구간을 자를 수 없습니다",
+    "description": "Error when a recording could not be cut."
   }
 }

@@ -20,7 +20,7 @@
 - **Find** every image on a page, in its iframes or in every tab of the window, and filter out logos, icons and ads
 - **Save** them as they are or converted to PNG, JPG or WebP, one by one or as a ZIP, with file names you choose
 - **Capture** an area, an element, the visible part or the full page, then save it as an image or a PDF with clickable links
-- **Record** the tab as an animated GIF, for up to a minute
+- **Record** the tab, or just an area of it, as an animated GIF or a WebM video, and cut its start and end
 - **Edit**: crop, resize with presets, and annotate or redact before sharing
 - **Private**: everything runs in your browser; nothing is sent to the author
 
@@ -78,7 +78,7 @@ The result opens in a **new tab next to the page**, whole and at the page's own 
 
 Start any capture from the panel, by right-clicking the toolbar icon, or with a shortcut: `Alt+Shift+S` for an area and `Alt+Shift+I` to open the panel. The others can be set in `chrome://extensions/shortcuts`.
 
-**Record the tab as a GIF** (up to a minute): the time shows on the toolbar icon and the panel has a **Stop** button. Started from the toolbar icon or a shortcut, the tab's own video is recorded at about 10 frames a second; otherwise it is made of screenshots, about two a second. The GIF is encoded locally as it is recorded and opens in the viewer, where it plays and is saved as it is.
+**Record the tab** as a **GIF** (up to a minute, about 10 frames a second) or a **WebM** video (up to five minutes, 30 frames a second, much smaller), the **whole tab** or just an **area** you drag over the page. The time shows on the toolbar icon and the panel has a **Stop** button. Started from the toolbar icon or a shortcut, the tab's own video is recorded; otherwise it is made of screenshots, about two a second. The recording is encoded locally as it is made and opens in the viewer, where it plays, can be **cut** at the start and end (exact to the frame, with a live preview) and is saved as it is.
 
 **Recent captures**: the last 30 captures and recordings stay on this computer for 30 days, listed with a preview in the Tools tab to open again; they can be deleted one by one or all at once, or not kept at all (Settings).
 
@@ -120,7 +120,7 @@ Select images and download them one by one (never one Save As dialog per image) 
 - **No cookies on automatic requests** — thumbnails and size checks go only to the image addresses found in the page, without your cookies
 - **`host_permissions: <all_urls>`** — needed to scan pages and to fetch cross-origin images for conversion. Optional actions such as reverse image search only run when enabled and clicked. A one-line script (`hook.js`) remembers where each page was last right-clicked, so the context menu can find an image under a layer; it reads nothing else and sends nothing.
 
-- **Tab recording only when you start it** — `tabCapture` is used for one minute at most, without sound, and the GIF is encoded locally
+- **Tab recording only when you start it** — `tabCapture` is used for five minutes at most (one for a GIF), without sound, and the GIF or WebM is encoded locally
 - **Recent captures stay on this computer** — kept for 30 days at most, never synced, and they can be deleted or turned off
 
 See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
@@ -151,14 +151,14 @@ To try the latest code instead, clone this repository and select the project fol
 ImageToolkit/
 ├── manifest.json          MV3 manifest
 ├── background.js          Service worker: menus, commands, routing, downloads, capture, recording, probing
-├── offscreen.html/js      Canvas engine: conversion, resize, crop, full-page stitching, GIF recording (+ clipboard fallback)
+├── offscreen.html/js      Canvas engine: conversion, resize, crop, full-page stitching, GIF/WebM recording (+ clipboard fallback)
 ├── content.js             Image scanner (injected on demand)
 ├── capture.js             Area-selection overlay (injected on demand)
 ├── pick.js                Element picker for element capture (injected on demand)
 ├── hook.js                Remembers the right-click position (for the image under the pointer)
 ├── popup.html/css/js      Panel UI: Images, Tools, Settings (popup and side panel)
 ├── resize.html/css/js     Editor tab (Cropper.js)
-├── view.html/css/js       Capture viewer tab: save, copy, crop, annotate; plays recordings
+├── view.html/css/js       Capture viewer tab: save, copy, crop, annotate; plays and cuts recordings
 ├── lib/
 │   ├── core.js            Pure helpers shared by every context (and unit-tested)
 │   ├── i18n.js            chrome.i18n-compatible language override
@@ -167,6 +167,8 @@ ImageToolkit/
 │   ├── annotate.js        Editor annotations: redact, pixelate, blur, shapes, pen, text, steps
 │   ├── pdf.js             Minimal PDF writer (JPEG pages, clickable links) for the capture viewer
 │   ├── gif.js             Animated GIF encoder (per-frame palettes, changed areas only) for recordings
+│   ├── webm.js            WebM writer and reader (EBML) for video recordings
+│   ├── recording.js       WebCodecs setup and frame-exact cutting of GIF and WebM recordings
 │   ├── history.js         Recent captures, kept in IndexedDB on this computer
 │   └── jszip / cropper    Bundled third-party libraries (MIT)
 ├── _locales/              18 language packs

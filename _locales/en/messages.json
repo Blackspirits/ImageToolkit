@@ -1128,7 +1128,7 @@
     "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   },
   "recordTab": {
-    "message": "Record the tab (GIF)",
+    "message": "Record the tab",
     "description": "Button and menu item: start recording the current tab as an animated GIF"
   },
   "recordStop": {
@@ -1162,7 +1162,71 @@
     }
   },
   "cmdRecordTab": {
-    "message": "Record the tab as a GIF (start/stop)",
+    "message": "Record the tab (start/stop)",
     "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
+  },
+  "recordArea": {
+    "message": "Record an area",
+    "description": "Record menu button and toolbar-icon menu item: choose an area of the tab, then record only that area."
+  },
+  "recordWholeTab": {
+    "message": "Whole tab",
+    "description": "Record menu button: record the whole tab."
+  },
+  "recordAreaHint": {
+    "message": "Drag to choose the area to record · Esc to cancel",
+    "description": "Hint shown on the page while choosing the area to record."
+  },
+  "recordAction": {
+    "message": "Record",
+    "description": "Button on the page, under the chosen area: start recording it."
+  },
+  "recordFormat": {
+    "message": "Recording format",
+    "description": "Accessible name of the GIF / WebM choice in the record menu."
+  },
+  "recordWebm": {
+    "message": "WebM video",
+    "description": "Record menu: the WebM video format (next to GIF)."
+  },
+  "recordGifHint": {
+    "message": "Plays anywhere, even in chats and documents. Up to 1 minute.",
+    "description": "Record menu, under the format choice, when GIF is chosen."
+  },
+  "recordWebmHint": {
+    "message": "Smoother and much smaller files, up to 5 minutes. Plays in browsers and most video players.",
+    "description": "Record menu, under the format choice, when WebM video is chosen."
+  },
+  "cmdRecordArea": {
+    "message": "Record an area of the tab",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts)."
+  },
+  "trimAction": {
+    "message": "Cut",
+    "description": "Viewer button for a recording: cut its start and end (not crop the picture)."
+  },
+  "trimTitle": {
+    "message": "Cut the recording",
+    "description": "Accessible name of the bar that cuts a recording."
+  },
+  "trimStart": {
+    "message": "Start",
+    "description": "Cut bar: the slider for where the kept part starts."
+  },
+  "trimEnd": {
+    "message": "End",
+    "description": "Cut bar: the slider for where the kept part ends."
+  },
+  "trimApply": {
+    "message": "Keep this part",
+    "description": "Cut bar button: keep only the part between start and end."
+  },
+  "trimDone": {
+    "message": "Recording cut",
+    "description": "Notice after a recording was cut, followed by its new length and size."
+  },
+  "trimFailed": {
+    "message": "Could not cut the recording",
+    "description": "Error when a recording could not be cut."
   }
 }

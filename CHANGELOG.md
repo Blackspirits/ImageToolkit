@@ -6,7 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 
-## [2.8.0] - 2026-12-14
+## [2.9.0] - 2026-12-15
+
+### Added
+- **Record as WebM video**: the record button opens a small menu to pick **GIF** (up to a minute, about 10 frames a second, for sharing anywhere) or **WebM** (up to five minutes, smooth 30 frames a second, much smaller files; VP9, or VP8 where VP9 is missing). The choice is remembered. WebM recordings play in the viewer with the usual video controls and are saved as `.webm`.
+- **Record an area**: drag a rectangle over the page (as for an area capture) and only that part is recorded, with a dashed outline around it while it lasts. From the record menu, the toolbar-icon menu or a shortcut to set.
+- **Cut the start and end** of a recording in the viewer: two sliders with a live preview of the frame at each point, the new length, and **Apply**. Cuts are exact to the frame, for GIF and WebM alike, and the cut recording replaces the one in Recent captures.
+
+### Changed
+- Recordings are encoded with WebCodecs as they are recorded, so stopping is instant even for long ones. Frames are dropped rather than queued when the computer falls behind.
+- Recent captures show a WebM badge and a still of the first frame for video recordings.
+ - 2026-12-14
 
 ### Added
 - **Record the tab as a GIF**: a button next to the capture buttons (also in the toolbar-icon menu and as a shortcut to set) records the tab for up to a minute, with the time on the toolbar icon and a bar with **Stop** in the panel. Started from the toolbar icon or a shortcut, the tab's own video is recorded (about 10 frames a second, and it goes on while you look at another tab); otherwise the recording is made of screenshots, about two a second, while the tab is in front. The GIF is encoded locally as it is recorded (only what changed between frames is stored, frames that repeat are merged, interface colours stay exact) and opens in the viewer, where it plays and is saved as it is. Closing the tab ends the recording.

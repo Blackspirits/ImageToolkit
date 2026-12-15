@@ -1129,7 +1129,7 @@
     "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   },
   "recordTab": {
-    "message": "Nagraj kartę (GIF)",
+    "message": "Nagraj kartę",
     "description": "Button and menu item: start recording the current tab as an animated GIF"
   },
   "recordStop": {
@@ -1163,7 +1163,71 @@
     }
   },
   "cmdRecordTab": {
-    "message": "Nagraj kartę jako GIF (start/stop)",
+    "message": "Nagraj kartę (start/stop)",
     "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
+  },
+  "recordArea": {
+    "message": "Nagraj obszar",
+    "description": "Record menu button and toolbar-icon menu item: choose an area of the tab, then record only that area."
+  },
+  "recordWholeTab": {
+    "message": "Cała karta",
+    "description": "Record menu button: record the whole tab."
+  },
+  "recordAreaHint": {
+    "message": "Przeciągnij, aby wybrać obszar do nagrania · Esc, aby anulować",
+    "description": "Hint shown on the page while choosing the area to record."
+  },
+  "recordAction": {
+    "message": "Nagraj",
+    "description": "Button on the page, under the chosen area: start recording it."
+  },
+  "recordFormat": {
+    "message": "Format nagrania",
+    "description": "Accessible name of the GIF / WebM choice in the record menu."
+  },
+  "recordWebm": {
+    "message": "Wideo WebM",
+    "description": "Record menu: the WebM video format (next to GIF)."
+  },
+  "recordGifHint": {
+    "message": "Działa wszędzie, także w czatach i dokumentach. Do 1 minuty.",
+    "description": "Record menu, under the format choice, when GIF is chosen."
+  },
+  "recordWebmHint": {
+    "message": "Płynniej i znacznie mniejsze pliki, do 5 minut. Działa w przeglądarkach i większości odtwarzaczy wideo.",
+    "description": "Record menu, under the format choice, when WebM video is chosen."
+  },
+  "cmdRecordArea": {
+    "message": "Nagraj obszar karty",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts)."
+  },
+  "trimAction": {
+    "message": "Skróć",
+    "description": "Viewer button for a recording: cut its start and end (not crop the picture)."
+  },
+  "trimTitle": {
+    "message": "Skróć nagranie",
+    "description": "Accessible name of the bar that cuts a recording."
+  },
+  "trimStart": {
+    "message": "Początek",
+    "description": "Cut bar: the slider for where the kept part starts."
+  },
+  "trimEnd": {
+    "message": "Koniec",
+    "description": "Cut bar: the slider for where the kept part ends."
+  },
+  "trimApply": {
+    "message": "Zachowaj ten fragment",
+    "description": "Cut bar button: keep only the part between start and end."
+  },
+  "trimDone": {
+    "message": "Nagranie skrócone",
+    "description": "Notice after a recording was cut, followed by its new length and size."
+  },
+  "trimFailed": {
+    "message": "Nie udało się skrócić nagrania",
+    "description": "Error when a recording could not be cut."
   }
 }

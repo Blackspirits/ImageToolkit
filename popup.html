@@ -83,7 +83,7 @@
           <button id="btn-capture-element" class="icon-btn" data-i18n-title="captureElement" title="Capture an element"><svg class="i"><use href="#i-element"/></svg></button>
           <button id="btn-capture-visible" class="icon-btn" data-i18n-title="captureVisible" title="Capture visible page"><svg class="i"><use href="#i-monitor"/></svg></button>
           <button id="btn-capture-full" class="icon-btn" data-i18n-title="captureFullPage" title="Capture full page"><svg class="i"><use href="#i-fullpage"/></svg></button>
-          <button id="btn-record" class="icon-btn" data-i18n-title="recordTab" title="Record the tab (GIF)"><svg class="i"><use href="#i-record"/></svg></button>
+          <button id="btn-record" class="icon-btn" data-i18n-title="recordTab" title="Record the tab" aria-haspopup="dialog" aria-expanded="false" aria-controls="record-menu"><svg class="i"><use href="#i-record"/></svg></button>
           <label class="delay-select" data-i18n-title="titleCaptureDelay" title="Capture delay">
             <svg class="i i-sm"><use href="#i-timer"/></svg>
             <select id="capture-delay" data-i18n-aria="titleCaptureDelay" aria-label="Capture delay">
@@ -95,6 +95,18 @@
         <button id="btn-support" class="icon-btn icon-btn-heart" data-i18n-title="supportTitle" title="Support ImageToolkit" aria-haspopup="dialog"><svg class="i"><use href="#i-heart"/></svg></button>
       </div>
     </header>
+
+    <div id="record-menu" class="record-menu" popover role="dialog" aria-labelledby="record-menu-title">
+      <h2 id="record-menu-title" data-i18n="recordTab">Record the tab</h2>
+      <div class="segmented segmented-block" id="record-format" role="radiogroup" data-i18n-aria="recordFormat" aria-label="Recording format">
+        <button class="seg" data-value="gif" role="radio">GIF</button><button class="seg" data-value="webm" role="radio" data-i18n="recordWebm">WebM video</button>
+      </div>
+      <p id="record-format-hint" class="record-hint"></p>
+      <div class="record-actions">
+        <button id="btn-record-tab" class="btn btn-primary"><svg class="i i-sm"><use href="#i-monitor"/></svg><span data-i18n="recordWholeTab">Whole tab</span></button>
+        <button id="btn-record-area" class="btn"><svg class="i i-sm"><use href="#i-scan"/></svg><span data-i18n="recordArea">Record an area</span></button>
+      </div>
+    </div>
 
     <div id="record-bar" class="record-bar" role="status" hidden>
       <span class="rec-dot" aria-hidden="true"></span>

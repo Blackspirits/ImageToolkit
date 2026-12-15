@@ -1128,7 +1128,7 @@
     "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
   },
   "recordTab": {
-    "message": "タブを録画 (GIF)",
+    "message": "タブを録画",
     "description": "Button and menu item: start recording the current tab as an animated GIF"
   },
   "recordStop": {
@@ -1162,7 +1162,71 @@
     }
   },
   "cmdRecordTab": {
-    "message": "タブを GIF として録画 (開始/停止)",
+    "message": "タブを録画 (開始/停止)",
     "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
+  },
+  "recordArea": {
+    "message": "範囲を録画",
+    "description": "Record menu button and toolbar-icon menu item: choose an area of the tab, then record only that area."
+  },
+  "recordWholeTab": {
+    "message": "タブ全体",
+    "description": "Record menu button: record the whole tab."
+  },
+  "recordAreaHint": {
+    "message": "ドラッグして録画する範囲を選択 · Escでキャンセル",
+    "description": "Hint shown on the page while choosing the area to record."
+  },
+  "recordAction": {
+    "message": "録画",
+    "description": "Button on the page, under the chosen area: start recording it."
+  },
+  "recordFormat": {
+    "message": "録画形式",
+    "description": "Accessible name of the GIF / WebM choice in the record menu."
+  },
+  "recordWebm": {
+    "message": "WebM 動画",
+    "description": "Record menu: the WebM video format (next to GIF)."
+  },
+  "recordGifHint": {
+    "message": "チャットや文書を含め、どこでも再生できます。最長 1 分。",
+    "description": "Record menu, under the format choice, when GIF is chosen."
+  },
+  "recordWebmHint": {
+    "message": "より滑らかで、ファイルもずっと小さくなります。最長 5 分。ブラウザーや多くの動画プレーヤーで再生できます。",
+    "description": "Record menu, under the format choice, when WebM video is chosen."
+  },
+  "cmdRecordArea": {
+    "message": "タブの範囲を録画",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts)."
+  },
+  "trimAction": {
+    "message": "カット",
+    "description": "Viewer button for a recording: cut its start and end (not crop the picture)."
+  },
+  "trimTitle": {
+    "message": "録画をカット",
+    "description": "Accessible name of the bar that cuts a recording."
+  },
+  "trimStart": {
+    "message": "開始",
+    "description": "Cut bar: the slider for where the kept part starts."
+  },
+  "trimEnd": {
+    "message": "終了",
+    "description": "Cut bar: the slider for where the kept part ends."
+  },
+  "trimApply": {
+    "message": "この部分を残す",
+    "description": "Cut bar button: keep only the part between start and end."
+  },
+  "trimDone": {
+    "message": "録画をカットしました",
+    "description": "Notice after a recording was cut, followed by its new length and size."
+  },
+  "trimFailed": {
+    "message": "録画をカットできませんでした",
+    "description": "Error when a recording could not be cut."
   }
 }

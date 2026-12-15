@@ -1533,7 +1533,7 @@ async function renderHistory() {
     return el('div', { class: 'hist', role: 'listitem', 'data-id': entry.id }, [
       el('button', { class: 'hist-open', title: [entry.title, size, ITK.formatBytes(entry.size)].filter(Boolean).join(' · '), onclick: () => reopenCapture(entry.id) }, [
         el('img', { src, alt: '', loading: 'lazy', decoding: 'async' }),
-        ...(entry.meta?.animation ? [el('span', { class: 'hist-gif', text: 'GIF' })] : []),
+        ...(entry.meta?.animation ? [el('span', { class: 'hist-gif', text: 'GIF' })] : entry.meta?.video ? [el('span', { class: 'hist-gif', text: 'WebM' })] : []),
         el('span', { class: 'hist-meta' }, [el('span', { class: 'hist-site', text: name }), el('span', { class: 'hist-when', text: `${when(entry.created)} · ${size}` })]),
       ]),
       el('button', { class: 'icon-btn hist-del', title: t('historyDelete'), 'aria-label': `${t('historyDelete')}: ${name}`, onclick: async () => {
@@ -1547,24 +1547,62 @@ async function renderHistory() {
 }
 
 // ============================================================
-// Recording the tab (GIF)
+// Recording the tab (GIF or WebM)
 // ============================================================
 let recordTimer = null;
 
 function initRecording() {
-  $('btn-record').addEventListener('click', async () => {
-    if ($('btn-record').classList.contains('recording')) { stopRecording(); return; }
-    const delay = parseInt($('capture-delay').value, 10) || 0;
-    const res = await send({ action: 'startRecording', tabId: state.tabId, delay }).catch((err) => ({ error: err.message }));
-    if (res?.error === 'restricted') { toast(t('errorRestrictedPage'), 'error'); return; }
-    if (res?.error === 'busy') return;
-    if (res?.error) { toast(t('recordFailed'), 'error'); return; }
-    if (delay > 0) toast(`${t('recordTab')} · ${delay}s`, 'info');
-    // The popup would sit on the page being recorded; the side panel stays, with a Stop button.
-    if (VIEW_MODE === 'popup') window.close();
+  const menu = $('record-menu'), button = $('btn-record');
+  const format = $('record-format');
+  ui.setRadio(format, state.settings.recordFormat === 'webm' ? 'webm' : 'gif');
+  const hint = () => {
+    const webm = currentRecordFormat() === 'webm';
+    $('record-format-hint').textContent = webm ? t('recordWebmHint') : t('recordGifHint');
+  };
+  ui.initRadioGroup(format, () => {
+    hint();
+    state.settings.recordFormat = currentRecordFormat();
+    saveSettings({ recordFormat: state.settings.recordFormat });
   });
+  hint();
+
+  // A click stops a recording; otherwise it opens the choices (format, whole tab or an area).
+  button.addEventListener('click', () => {
+    if (button.classList.contains('recording')) { stopRecording(); return; }
+    menu.togglePopover();
+  });
+  menu.addEventListener('beforetoggle', (e) => {
+    button.setAttribute('aria-expanded', String(e.newState === 'open'));
+    if (e.newState !== 'open') return;
+    const r = button.getBoundingClientRect();
+    const width = Math.min(260, innerWidth - 24);
+    const left = document.dir === 'rtl' ? r.left : r.right - width;
+    menu.style.left = `${Math.round(Math.max(12, Math.min(innerWidth - width - 12, left)))}px`;
+    menu.style.top = `${Math.round(r.bottom + 6)}px`;
+  });
+  menu.addEventListener('toggle', (e) => {
+    if (e.newState === 'open') format.querySelector('.seg.active')?.focus();
+    else if (menu.contains(document.activeElement) || document.activeElement === document.body) button.focus();
+  });
+  $('btn-record-tab').addEventListener('click', () => beginRecording(false));
+  $('btn-record-area').addEventListener('click', () => beginRecording(true));
   $('btn-record-stop').addEventListener('click', stopRecording);
   send({ action: 'getRecording' }).then((res) => showRecording(res?.recording, res?.maxMs)).catch(() => {});
+}
+
+const currentRecordFormat = () => ($('record-format').querySelector('.seg.active')?.dataset.value === 'webm' ? 'webm' : 'gif');
+
+async function beginRecording(area) {
+  $('record-menu').hidePopover();
+  const delay = parseInt($('capture-delay').value, 10) || 0;
+  const res = await send({ action: 'startRecording', tabId: state.tabId, delay, area, format: currentRecordFormat() }).catch((err) => ({ error: err.message }));
+  if (res?.error === 'restricted') { toast(t('errorRestrictedPage'), 'error'); return; }
+  if (res?.error === 'busy') return;
+  if (res?.error) { toast(t('recordFailed'), 'error'); return; }
+  if (delay > 0 && !area) toast(`${t('recordTab')} · ${delay}s`, 'info');
+  // The popup would sit on the page being recorded (or on the area to choose); the side panel
+  // stays, with a Stop button.
+  if (VIEW_MODE === 'popup') window.close();
 }
 
 async function stopRecording() {
@@ -2022,7 +2060,7 @@ function renderCustomPresets() {
 function showAbout() {
   $('version-text').textContent = `v${chrome.runtime.getManifest().version}`;
   // The shortcuts set (chrome://extensions/shortcuts), and a way to change them.
-  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage', 'record-tab': 'recordTab' };
+  const LABELS = { 'open-panel': 'cmdOpenPanel', 'capture-area': 'titleCapture', 'capture-element': 'captureElement', 'capture-visible': 'captureVisible', 'capture-full-page': 'captureFullPage', 'record-tab': 'recordTab', 'record-area': 'recordArea' };
   chrome.commands?.getAll?.().then((commands) => {
     const rows = commands.filter((c) => c.shortcut && LABELS[c.name]).map((c) => el('p', { class: 'about-shortcut', 'data-command': c.name }, [
       icon('keyboard'), el('span', { text: t(LABELS[c.name]) }), el('kbd', { text: c.shortcut }),

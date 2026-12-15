@@ -4,6 +4,8 @@
 // The area belongs to the page (document coordinates): scrolling while drawing, or dragging
 // against the top or bottom edge, extends it beyond the screen, and its top stays where it was
 // drawn. Once drawn it can be moved and resized, then captured, copied or cancelled.
+// For a recording, the area is chosen the same way but stays inside the window (a recording
+// films the screen, not the page), and Record replaces Capture and Copy.
 // ============================================================
 
 (() => {
@@ -20,7 +22,10 @@
   const strings = Object.assign({
     hint: 'Drag to select · scroll to go further · Esc to cancel',
     capture: 'Capture', copy: 'Copy', cancel: 'Cancel', copied: 'Copied', copyFailed: 'Could not copy',
+    recordHint: 'Drag to choose the area to record · Esc to cancel', record: 'Record',
   }, window.__imagetoolkit_strings || {});
+  const RECORD = window.__imagetoolkit_capture_mode === 'record';
+  delete window.__imagetoolkit_capture_mode;
 
   const root = document.scrollingElement || document.documentElement;
   const pageWidth = () => Math.max(root.scrollWidth, document.body?.scrollWidth || 0);
@@ -74,7 +79,7 @@
     el.textContent = text;
     return el;
   };
-  const hint = pill(strings.hint);
+  const hint = pill(RECORD ? strings.recordHint : strings.hint);
 
   const bar = document.createElement('div');
   css(bar, {
@@ -93,7 +98,8 @@
   };
   const cancelBtn = button(strings.cancel, false);
   const copyBtn = button(strings.copy, false);
-  const captureBtn = button(strings.capture, true);
+  const captureBtn = button(RECORD ? strings.record : strings.capture, true);
+  if (RECORD) copyBtn.style.display = 'none';
   cancelBtn.dataset.act = 'cancel'; copyBtn.dataset.act = 'copy'; captureBtn.dataset.act = 'capture';
   bar.append(cancelBtn, copyBtn, captureBtn);
 
@@ -113,9 +119,15 @@
   const toDoc = (clientX, clientY) => ({ x: clientX + scrollX, y: clientY + scrollY });
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
+  // The page, or for a recording the part of it in the window.
+  const bounds = () => (RECORD
+    ? { left: scrollX, top: scrollY, right: scrollX + innerWidth, bottom: scrollY + innerHeight }
+    : { left: 0, top: 0, right: pageWidth(), bottom: pageHeight() });
+
   function normalize(a, b) {
-    const x1 = clamp(Math.min(a.x, b.x), 0, pageWidth()), x2 = clamp(Math.max(a.x, b.x), 0, pageWidth());
-    const y1 = clamp(Math.min(a.y, b.y), 0, pageHeight()), y2 = clamp(Math.max(a.y, b.y), 0, pageHeight());
+    const { left, top, right, bottom } = bounds();
+    const x1 = clamp(Math.min(a.x, b.x), left, right), x2 = clamp(Math.max(a.x, b.x), left, right);
+    const y1 = clamp(Math.min(a.y, b.y), top, bottom), y2 = clamp(Math.max(a.y, b.y), top, bottom);
     return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
   }
 
@@ -151,11 +163,11 @@
     if (mode === 'draw') {
       sel = normalize({ x: drag.startX, y: drag.startY }, p);
     } else if (mode === 'move') {
-      const o = drag.orig;
+      const o = drag.orig, b = bounds();
       sel = {
         ...o,
-        x: clamp(o.x + p.x - drag.startX, 0, pageWidth() - o.width),
-        y: clamp(o.y + p.y - drag.startY, 0, pageHeight() - o.height),
+        x: clamp(o.x + p.x - drag.startX, b.left, b.right - o.width),
+        y: clamp(o.y + p.y - drag.startY, b.top, b.bottom - o.height),
       };
     } else if (mode === 'resize') {
       // By how far the pointer moved since it took the handle: the edge never jumps to it.
@@ -173,7 +185,7 @@
   // Dragging against the top or bottom edge scrolls the page, and the area follows.
   function stepAutoScroll() {
     autoScroll = 0;
-    if (!drag || !pointer) return;
+    if (!drag || !pointer || RECORD) return;
     const dy = pointer.y < EDGE ? -Math.ceil((EDGE - pointer.y) / 2) : pointer.y > innerHeight - EDGE ? Math.ceil((pointer.y - innerHeight + EDGE) / 2) : 0;
     if (!dy) return;
     scrollBy(0, dy);
@@ -251,6 +263,7 @@
 
   function finish(copy) {
     if (mode !== 'adjust' || !sel) return;
+    if (RECORD) { record(); return; }
     const message = {
       action: 'captureSelection', copy,
       rect: { x: sel.x, y: sel.y, width: sel.width, height: sel.height },
@@ -275,6 +288,21 @@
     }));
   }
 
+  // The area in the window (the page may have scrolled since it was drawn), as the screen shows it.
+  function record() {
+    const x1 = clamp(sel.x - scrollX, 0, innerWidth), y1 = clamp(sel.y - scrollY, 0, innerHeight);
+    const x2 = clamp(sel.x + sel.width - scrollX, 0, innerWidth), y2 = clamp(sel.y + sel.height - scrollY, 0, innerHeight);
+    cleanup();
+    if (x2 - x1 < MIN_SIZE || y2 - y1 < MIN_SIZE) return;
+    const message = {
+      action: 'recordSelection',
+      rect: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+      view: { width: innerWidth, height: innerHeight },
+    };
+    // Two frames, so the overlay is gone from the screen before the recording starts.
+    requestAnimationFrame(() => requestAnimationFrame(() => chrome.runtime.sendMessage(message).catch(() => {})));
+  }
+
   cancelBtn.addEventListener('click', cleanup);
   copyBtn.addEventListener('click', () => finish(true));
   captureBtn.addEventListener('click', () => finish(false));
@@ -289,7 +317,7 @@
       e.preventDefault();
       e.stopPropagation();
       finish(false);
-    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && mode === 'adjust') {
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && mode === 'adjust' && !RECORD) {
       e.preventDefault();
       e.stopPropagation();
       finish(true);

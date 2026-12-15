@@ -12,6 +12,7 @@
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
     <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></symbol>
     <symbol id="i-annotate" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
@@ -33,6 +34,7 @@
       <div class="topbar-actions" role="toolbar" data-i18n-aria="viewerTitle" aria-label="Screenshot">
         <button id="btn-zoom" class="btn btn-ghost" aria-pressed="false"><svg class="i i-sm"><use href="#i-fit"/></svg><span data-i18n="zoomFit">Fit to window</span></button>
         <span class="tool-sep"></span>
+        <button id="btn-trim" class="btn btn-ghost" aria-expanded="false" aria-controls="trim-bar" hidden><svg class="i i-sm"><use href="#i-scissors"/></svg><span data-i18n="trimAction">Cut</span></button>
         <button id="btn-crop" class="btn btn-ghost" data-i18n-title="customResizeTitle" title="Crop &amp; resize"><svg class="i i-sm"><use href="#i-crop"/></svg><span data-i18n="cropAction">Crop</span></button>
         <button id="btn-annotate" class="btn btn-ghost" data-i18n-title="annotateHint" title="Annotate"><svg class="i i-sm"><use href="#i-annotate"/></svg><span data-i18n="annotate">Annotate</span></button>
         <span class="tool-sep"></span>
@@ -45,6 +47,15 @@
         <button id="btn-save" class="btn btn-primary"><svg class="i i-sm"><use href="#i-download"/></svg><span data-i18n="saveImage">Save image</span></button>
       </div>
     </header>
+
+    <div id="trim-bar" class="trim-bar" role="group" data-i18n-aria="trimTitle" aria-label="Cut the recording" hidden>
+      <label class="trim-field"><span data-i18n="trimStart">Start</span><input type="range" id="trim-start" min="0" max="0" step="10" value="0"><output id="trim-start-time" for="trim-start">0.0 s</output></label>
+      <label class="trim-field"><span data-i18n="trimEnd">End</span><input type="range" id="trim-end" min="0" max="0" step="10" value="0"><output id="trim-end-time" for="trim-end">0.0 s</output></label>
+      <span id="trim-length" class="pill"></span>
+      <span class="spacer"></span>
+      <button id="trim-cancel" class="btn btn-ghost" data-i18n="cancel">Cancel</button>
+      <button id="trim-apply" class="btn btn-primary"><svg class="i i-sm"><use href="#i-scissors"/></svg><span data-i18n="trimApply">Keep this part</span></button>
+    </div>
 
     <main class="stage" id="stage" tabindex="-1">
       <div id="stage-status" class="stage-status"><div class="spinner"></div><span data-i18n="loadingImageInfo">Loading image info...</span></div>
@@ -79,6 +90,9 @@
   <script src="lib/handoff.js"></script>
   <script src="lib/jszip.min.js"></script>
   <script src="lib/pdf.js"></script>
+  <script src="lib/gif.js"></script>
+  <script src="lib/webm.js"></script>
+  <script src="lib/recording.js"></script>
   <script src="view.js"></script>
 </body>
 </html>

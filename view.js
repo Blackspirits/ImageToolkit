@@ -4,7 +4,9 @@
 // print or turn into a PDF; Crop and Annotate continue in the editor, in the same tab.
 // A very long page arrives in parts (each at full resolution): they are shown one under the
 // other, saved together as a ZIP, and cut into A4 pages for the PDF.
-// Requires lib/core.js, lib/i18n.js, lib/ui.js, lib/handoff.js, lib/pdf.js and lib/jszip.min.js.
+// A recording (an animated GIF or a WebM video) plays here instead, and can be cut.
+// Requires lib/core.js, lib/i18n.js, lib/ui.js, lib/handoff.js, lib/pdf.js, lib/jszip.min.js,
+// lib/gif.js, lib/webm.js and lib/recording.js.
 // ============================================================
 
 'use strict';
@@ -24,8 +26,34 @@ const view = {
   height: 0,     // device pixels, all parts together
   whole: false,  // the whole capture in the window (an overview) instead of at the page's size
   capture: null, // { links, sizes, pixelRatio } recorded with the screenshot (for the PDF)
-  animated: false, // a recording (animated GIF): shown and saved as it is, no editing
+  recording: '', // 'gif' | 'webm' for a recording: it plays, is saved as it is and can be cut
+  trim: null,    // while cutting: { duration, decoder (GIF preview) }
 };
+
+// A media element's own size: an image's, or a video's.
+const mediaSize = (el) => (el.tagName === 'VIDEO' ? [el.videoWidth, el.videoHeight] : [el.naturalWidth, el.naturalHeight]);
+
+function mediaFor(blob, url, first) {
+  if (blob.type === 'video/webm') {
+    const video = document.createElement('video');
+    Object.assign(video, { className: 'shot', src: url, controls: true, autoplay: true, loop: true, muted: true, playsInline: true });
+    if (first) video.id = 'shot';
+    return video;
+  }
+  const img = document.createElement('img');
+  img.className = 'shot';
+  img.alt = '';
+  if (first) img.id = 'shot';
+  img.src = url;
+  return img;
+}
+
+const mediaReady = (el) => (el.tagName === 'VIDEO'
+  ? (el.readyState >= 1 ? Promise.resolve() : new Promise((resolve, reject) => {
+    el.addEventListener('loadedmetadata', resolve, { once: true });
+    el.addEventListener('error', () => reject(new Error('video')), { once: true });
+  }))
+  : el.decode());
 
 document.addEventListener('DOMContentLoaded', async () => {
   view.settings = (await send({ action: 'getSettings' })) || {};
@@ -49,28 +77,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   view.urls = view.parts.map((blob) => URL.createObjectURL(blob));
   const shots = $('shots');
-  view.images = view.urls.map((url, i) => {
-    const img = document.createElement('img');
-    img.className = 'shot';
-    img.alt = '';
-    if (i === 0) img.id = 'shot';
-    img.src = url;
-    return img;
-  });
+  view.images = view.urls.map((url, i) => mediaFor(view.parts[i], url, i === 0));
   try {
-    await Promise.all(view.images.map((img) => img.decode()));
+    await Promise.all(view.images.map(mediaReady));
   } catch {
     showStatus(t('errorNoImage'), true);
     return;
   }
   shots.replaceChildren(...view.images);
-  view.width = view.images[0].naturalWidth;
-  view.height = view.images.reduce((sum, img) => sum + img.naturalHeight, 0);
+  view.width = mediaSize(view.images[0])[0];
+  view.height = view.images.reduce((sum, el) => sum + mediaSize(el)[1], 0);
   const many = view.parts.length > 1;
-  view.animated = !many && view.parts[0].type === 'image/gif';
+  const type = view.parts[0].type;
+  view.recording = many ? '' : type === 'image/gif' ? 'gif' : type === 'video/webm' ? 'webm' : '';
   $('info-text').textContent = `${view.width} × ${view.height} px`;
   $('parts-text').textContent = many ? t('partsCount', [String(view.parts.length)]) : '';
-  if (view.animated) showAnimated();
+  if (view.recording) showRecording();
   shots.hidden = false;
   layout();
   new ResizeObserver(() => layout()).observe($('stage'));
@@ -84,21 +106,29 @@ addEventListener('pagehide', (e) => { if (!e.persisted) view.urls.forEach((url) 
 // Back from the editor: the image may have been annotated there since; show it as it is now.
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 
-// A recording: the GIF plays as it is. Its frames cannot be cropped, annotated, converted or
-// copied (the clipboard takes still images only), so those tools go; Save keeps the file.
-function showAnimated() {
+// A recording: the GIF or the video plays as it is. Its frames cannot be cropped, annotated,
+// converted or copied (the clipboard takes still images only), so those tools go; it can be
+// cut, and Save keeps the file.
+function showRecording() {
   $('app').dataset.animated = 'true';
   for (const id of ['btn-crop', 'btn-annotate', 'view-format', 'btn-copy', 'btn-pdf', 'btn-print']) $(id).hidden = true;
-  document.querySelectorAll('.topbar-actions .tool-sep').forEach((sep) => { sep.hidden = true; });
+  document.querySelectorAll('.topbar-actions .tool-sep').forEach((sep, i) => { sep.hidden = i > 0; });
+  $('btn-trim').hidden = typeof ImageDecoder === 'undefined' && view.recording === 'gif';
   $('viewer-heading').textContent = t('viewerRecording');
   document.title = t('viewerRecording');
-  const animation = view.capture?.animation;
-  const facts = [];
-  if (animation?.frames > 0) facts.push(t('framesCount', [String(animation.frames)]));
-  if (animation?.duration > 0) facts.push(`${(animation.duration / 1000).toFixed(1)} s`);
+  showRecordingFacts();
+}
+
+function showRecordingFacts() {
+  const info = view.capture?.animation || view.capture?.video;
+  const facts = [view.recording === 'webm' ? 'WebM' : 'GIF'];
+  if (info?.frames > 0) facts.push(t('framesCount', [String(info.frames)]));
+  if (info?.duration > 0) facts.push(seconds(info.duration));
   facts.push(ITK.formatBytes(view.parts[0].size));
   $('parts-text').textContent = facts.join(' · ');
 }
+
+const seconds = (ms) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
 
 function showStatus(message, isError = false) {
   const status = $('stage-status');
@@ -116,11 +146,15 @@ function initControls() {
 
   $('btn-zoom').addEventListener('click', () => setWhole(!view.whole));
   // A click on the capture switches too, like an image viewer.
-  $('shots').addEventListener('click', () => { if (!$('btn-zoom').disabled) setWhole(!view.whole); });
+  $('shots').addEventListener('click', (e) => {
+    if (e.target.tagName === 'VIDEO') return; // its own controls
+    if (!$('btn-zoom').disabled) setWhole(!view.whole);
+  });
+  initTrim();
   $('btn-save').addEventListener('click', () => withBusy($('btn-save'), save));
   $('btn-copy').addEventListener('click', () => withBusy($('btn-copy'), copy));
   initPdfPanel();
-  $('btn-print').addEventListener('click', () => { if (view.width && !view.animated) print(); });
+  $('btn-print').addEventListener('click', () => { if (view.width && !view.recording) print(); });
   // Same tab, same image: the editor takes over (and the image stays tied to this tab).
   $('btn-crop').addEventListener('click', () => openEditor(false));
   $('btn-annotate').addEventListener('click', () => openEditor(true));
@@ -151,7 +185,7 @@ function layout() {
   if (!view.width) return;
   const box = stageBox();
   // Screenshots are in device pixels; a recording was scaled down already and shows as it is.
-  const ratio = view.animated ? 1 : devicePixelRatio;
+  const ratio = view.recording ? 1 : devicePixelRatio;
   const pageWidth = view.width / ratio, pageHeight = view.height / ratio;
   const fitsAlready = pageWidth <= box.width + 1 && pageHeight <= box.height + 1;
   const scale = view.whole && !fitsAlready ? Math.min(1, box.width / pageWidth, box.height / pageHeight) : Math.min(1, box.width / pageWidth);
@@ -183,7 +217,7 @@ function currentPart() {
 }
 
 function openEditor(annotate) {
-  if (view.animated) return;
+  if (view.recording) return;
   const params = new URLSearchParams(view.params);
   if (annotate) params.set('annotate', '1');
   else params.delete('annotate');
@@ -230,7 +264,7 @@ const withExtension = (name, ext) => name.replace(/\.[a-z0-9]+$/i, '') + ext;
 
 async function save() {
   if (!view.width) return;
-  if (view.animated) { await saveAnimated(); return; }
+  if (view.recording) { await saveRecording(); return; }
   try {
     const format = currentFormat();
     const name = fileName(format);
@@ -255,18 +289,19 @@ async function save() {
   }
 }
 
-async function saveAnimated() {
+async function saveRecording() {
   try {
     const blob = view.parts[0];
+    const format = view.recording;
     const name = ITK.buildFilename('data:,', {
-      format: 'gif', sourceName: 'recording',
+      format, sourceName: 'recording',
       pageHost: view.params.get('site') || '', pageTitle: view.params.get('title') || '',
       subfolder: view.settings.subfolder, filenamePattern: view.settings.filenamePattern, filenamePrefix: view.settings.filenamePrefix, filenameTemplate: view.settings.filenameTemplate,
       cropWidth: view.width, cropHeight: view.height, knownWidth: view.width, knownHeight: view.height,
     });
     const res = await ui.saveBlob(blob, name, view.settings.saveAs !== false);
     if (res.cancelled) return;
-    toast(`${t('notifSavedAs', ['GIF'])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
+    toast(`${t('notifSavedAs', [ITK.formatLabel(format)])} · ${view.width} × ${view.height} · ${ITK.formatBytes(blob.size)}`);
   } catch (err) {
     toast(`${t('errorSaveFailed')}: ${err.message}`, 'error');
   }
@@ -341,7 +376,7 @@ function usablePdfLinks() {
 }
 
 async function savePdf() {
-  if (!view.width || view.animated) return;
+  if (!view.width || view.recording) return;
   try {
     const { paper, landscape, links } = pdfOptions();
     const blob = await ITK.pdf.fromImages(view.parts, {
@@ -357,7 +392,7 @@ async function savePdf() {
 }
 
 async function copy() {
-  if (!view.width || view.animated) return;
+  if (!view.width || view.recording) return;
   const index = currentPart();
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': encode('png', index) })]);
@@ -365,4 +400,145 @@ async function copy() {
   } catch (err) {
     toast(`${t('errorCopyFailed')}: ${err.message}`, 'error');
   }
+}
+
+// ---------- Cutting a recording ----------
+// Two sliders choose the part to keep; the picture at the slider being moved shows meanwhile.
+// Keep this part encodes that part again (see lib/recording.js) and it replaces the recording
+// here: Save then saves the cut one. The recent captures keep the recording as it was.
+function initTrim() {
+  $('btn-trim').addEventListener('click', () => ($('trim-bar').hidden ? openTrim() : closeTrim()));
+  $('trim-cancel').addEventListener('click', closeTrim);
+  $('trim-apply').addEventListener('click', () => withBusy($('trim-apply'), applyTrim));
+  const onInput = (which) => {
+    const start = $('trim-start'), end = $('trim-end');
+    // At least a tenth of a second between them.
+    if (which === 'start' && +start.value > +end.value - 100) start.value = Math.max(0, +end.value - 100);
+    if (which === 'end' && +end.value < +start.value + 100) end.value = Math.min(+end.max, +start.value + 100);
+    showTrimTimes();
+    previewAt(+(which === 'start' ? start.value : end.value));
+  };
+  $('trim-start').addEventListener('input', () => onInput('start'));
+  $('trim-end').addEventListener('input', () => onInput('end'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('trim-bar').hidden && !$('pdf-panel').matches(':popover-open')) closeTrim();
+  });
+}
+
+async function openTrim() {
+  if (!view.recording || view.trim) return;
+  const button = $('btn-trim');
+  await withBusy(button, async () => {
+    try {
+      const { duration, times } = await ITK.recording.timeline(view.parts[0]);
+      view.trim = { duration, decoder: null, frames: times };
+      if (view.recording === 'gif') {
+        const decoder = new ImageDecoder({ data: view.parts[0].stream(), type: 'image/gif' });
+        await decoder.tracks.ready;
+        await decoder.completed;
+        view.trim.decoder = decoder;
+      } else {
+        view.images[0].pause();
+      }
+    } catch (err) {
+      view.trim = null;
+      toast(`${t('trimFailed')}: ${err.message}`, 'error');
+      return;
+    }
+    // A whole number of slider steps (10 ms), so the end slider can reach the very end.
+    const max = Math.max(100, Math.ceil(view.trim.duration / 10) * 10);
+    for (const id of ['trim-start', 'trim-end']) $(id).max = String(max);
+    $('trim-start').value = '0';
+    $('trim-end').value = String(max);
+    showTrimTimes();
+    $('trim-bar').hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    $('trim-start').focus();
+  });
+}
+
+function closeTrim() {
+  if (!view.trim) return;
+  view.trim.decoder?.close();
+  view.trim = null;
+  $('trim-bar').hidden = true;
+  $('btn-trim').setAttribute('aria-expanded', 'false');
+  $('trim-preview')?.remove();
+  view.images[0].hidden = false;
+  if (view.recording === 'webm') view.images[0].play().catch(() => {});
+  $('btn-trim').focus();
+}
+
+function showTrimTimes() {
+  const start = +$('trim-start').value, end = +$('trim-end').value;
+  $('trim-start-time').textContent = seconds(start);
+  $('trim-end-time').textContent = seconds(end);
+  $('trim-length').textContent = seconds(end - start);
+}
+
+// The picture at that time: the video seeks; the GIF shows that frame in place of the animation.
+let previewing = null;
+async function previewAt(ms) {
+  const trim = view.trim;
+  if (!trim) return;
+  if (view.recording === 'webm') {
+    view.images[0].currentTime = Math.min(ms, trim.duration - 1) / 1000;
+    return;
+  }
+  previewing = ms;
+  let index = 0;
+  trim.frames.forEach((time, i) => { if (time <= ms) index = i; });
+  const { image } = await trim.decoder.decode({ frameIndex: index }).catch(() => ({ image: null }));
+  if (!image) return;
+  try {
+    if (view.trim !== trim || previewing !== ms) return;
+    let canvas = $('trim-preview');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.id = 'trim-preview';
+      canvas.className = 'shot';
+      view.images[0].after(canvas);
+      view.images[0].hidden = true;
+    }
+    canvas.width = image.displayWidth;
+    canvas.height = image.displayHeight;
+    canvas.style.width = view.images[0].style.width;
+    canvas.getContext('2d').drawImage(image, 0, 0);
+  } finally {
+    image.close();
+  }
+}
+
+async function applyTrim() {
+  if (!view.trim) return;
+  const start = +$('trim-start').value, end = +$('trim-end').value;
+  try {
+    const result = await ITK.recording.trim(view.parts[0], start, end);
+    closeTrim();
+    await replaceRecording(result);
+    toast(`${t('trimDone')} · ${seconds(result.duration)} · ${ITK.formatBytes(result.blob.size)}`);
+  } catch (err) {
+    toast(`${t('trimFailed')}: ${err.message}`, 'error');
+  }
+}
+
+async function replaceRecording({ blob, frames, duration }) {
+  const old = view.urls[0];
+  const url = URL.createObjectURL(blob);
+  const media = mediaFor(blob, url, true);
+  await mediaReady(media);
+  const facts = { frames, duration };
+  if (view.recording === 'webm') view.capture = { ...(view.capture || {}), video: { ...(view.capture?.video || {}), ...facts } };
+  else view.capture = { ...(view.capture || {}), animation: facts };
+  view.parts = [blob];
+  view.urls = [url];
+  showRecordingFacts();
+  view.images[0].replaceWith(media);
+  view.images = [media];
+  URL.revokeObjectURL(old);
+  layout();
+  // A reload of this tab shows the cut recording too.
+  const key = view.params.get('key');
+  await handoff.update(key, blob).catch(() => {});
+  await handoff.setMeta(key, view.capture).catch(() => {});
 }

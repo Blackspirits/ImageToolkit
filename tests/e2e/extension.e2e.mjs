@@ -2776,7 +2776,7 @@ test('context menu: the image under the pointer is found under a transparent lay
 
 test('shortcuts: open the panel and every capture can have one; About lists those set and links to change them', async () => {
   const commands = await sw.evaluate(() => chrome.commands.getAll());
-  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel', 'record-tab']);
+  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel', 'record-area', 'record-tab']);
   await freshPanel();
   await ui.click('#tab-btn-settings');
   const listed = await ui.evaluate(() => [...document.querySelectorAll('#shortcut-list [data-command]')].map((p) => `${p.dataset.command}=${p.querySelector('kbd').textContent}`));
@@ -2948,7 +2948,7 @@ test('recording the tab: a GIF that plays in the viewer, saved as it is and kept
   assert.equal(gif.w, Math.round(800 * dpr * scale));
   assert.equal(gif.h, Math.round(600 * dpr * scale));
   assert.equal(gif.heading, await viewer.evaluate(() => ITK.i18n.t('viewerRecording')));
-  assert.match(await viewer.textContent('#parts-text'), new RegExp(`^${gif.frames} \\S+ · \\d+\\.\\d s · `));
+  assert.match(await viewer.textContent('#parts-text'), new RegExp(`^GIF · ${gif.frames} \\S+ · \\d+\\.\\d s · `));
 
   // Save keeps the GIF itself.
   const before = await sw.evaluate(() => chrome.downloads.search({}).then((d) => d.length));
@@ -2956,6 +2956,18 @@ test('recording the tab: a GIF that plays in the viewer, saved as it is and kept
   const item = await waitFor(() => sw.evaluate((n) => chrome.downloads.search({ orderBy: ['-startTime'] }).then((d) => (d.length > n && d[0].state === 'complete' ? d[0] : null)), before), 15000);
   assert.equal(item.mime, 'image/gif');
   assert.equal(item.fileSize, await viewer.evaluate(async () => (await (await fetch(document.getElementById('shot').src)).blob()).size), 'the GIF itself');
+
+  // Cutting shows the frame at the slider in place of the animation; Esc leaves it as it was.
+  await viewer.click('#btn-trim');
+  await viewer.waitForSelector('#trim-bar:not([hidden])');
+  await viewer.evaluate(() => { const input = document.getElementById('trim-start'); input.value = '500'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await viewer.waitForSelector('#trim-preview');
+  assert.equal(await viewer.isVisible('#shot'), false);
+  assert.equal(await viewer.textContent('#trim-start-time'), '0.5 s');
+  await viewer.keyboard.press('Escape');
+  await viewer.waitForSelector('#trim-bar[hidden]', { state: 'attached' });
+  assert.equal(await viewer.$('#trim-preview'), null);
+  assert.equal(await viewer.isVisible('#shot'), true);
 
   // Kept in the history, marked as a GIF; it opens again as an animation.
   const entry = await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l[0] && { type: l[0].parts[0].type, animation: l[0].meta?.animation })));
@@ -2988,7 +3000,221 @@ test('recording the tab: a GIF that plays in the viewer, saved as it is and kept
   const rid = await sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).at(0)?.id);
   assert.ok(Number.isInteger(rid));
   assert.equal((await send({ action: 'startRecording', tabId: rid })).error, 'restricted');
+  assert.equal((await send({ action: 'startRecording', tabId: rid, area: true })).error, 'restricted');
   await restricted.close();
+});
+
+test('recording an area as WebM: chosen on the page, outlined while it records, plays, is cut to the frame and kept', async () => {
+  await sw.evaluate(async () => { await ITK.history.clear(); const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, keepHistory: true, saveAs: false, recordFormat: 'gif' } }); });
+  const page = await screenPage('anim.html');
+  const tabId = await tabIdOf(base + 'anim.html');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+
+  // The record button opens the choices: GIF or WebM (remembered), the whole tab or an area.
+  await freshPanel();
+  await ui.evaluate((id) => { state.tabId = id; window.close = () => { window.__closed = true; }; }, tabId);
+  await ui.click('#btn-record');
+  await ui.waitForSelector('#record-menu:popover-open');
+  assert.equal(await ui.getAttribute('#btn-record', 'aria-expanded'), 'true');
+  assert.equal(await ui.getAttribute('#record-format .seg.active', 'data-value'), 'gif');
+  assert.equal(await ui.textContent('#record-format-hint'), await ui.evaluate(() => t('recordGifHint')));
+  await ui.click('#record-format [data-value="webm"]');
+  assert.equal(await ui.textContent('#record-format-hint'), await ui.evaluate(() => t('recordWebmHint')));
+  await waitFor(() => sw.evaluate(() => chrome.storage.sync.get('settings').then(({ settings }) => settings.recordFormat === 'webm')));
+  await ui.click('#btn-record-area');
+  // The area being chosen is kept in session storage, so a worker stopped meanwhile still knows it.
+  assert.equal(await sw.evaluate((id) => chrome.storage.session.get(`pendingAreaRecord:${id}`).then((o) => o[`pendingAreaRecord:${id}`]?.format), tabId), 'webm');
+  assert.equal(await ui.evaluate(() => document.getElementById('record-menu').matches(':popover-open')), false);
+
+  // The area is drawn on the page, inside the window; Record starts on it.
+  await page.waitForSelector('#imagetoolkit-capture-overlay');
+  await page.bringToFront();
+  assert.equal(await page.isVisible('#imagetoolkit-capture-overlay button[data-act="copy"]'), false);
+  await page.mouse.move(100, 30); await page.mouse.down(); await page.mouse.move(500, 230, { steps: 4 }); await page.mouse.up();
+  assert.equal(await page.textContent('#imagetoolkit-capture-overlay button[data-act="capture"]'), await ui.evaluate(() => t('recordAction')));
+  await page.click('#imagetoolkit-capture-overlay button[data-act="capture"]');
+  const rec = await waitFor(() => send({ action: 'getRecording' }).then((r) => r.recording && r), 8000);
+  assert.equal(rec.recording.format, 'webm');
+  assert.equal(rec.maxMs, 5 * 60 * 1000);
+  assert.deepEqual(rec.recording.rect, { x: 100, y: 30, width: 400, height: 200 });
+  assert.equal(await page.isVisible('#imagetoolkit-capture-overlay'), false);
+  // Outlined just outside the area, so the outline is never in the recording.
+  const outline = await page.evaluate(() => { const r = document.getElementById('imagetoolkit-record-frame')?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; });
+  assert.deepEqual(outline, [96, 26, 408, 208]);
+  // The selection was used up: a second Record from the page starts nothing.
+  assert.equal(await sw.evaluate((id) => chrome.storage.session.get(`pendingAreaRecord:${id}`).then((o) => o[`pendingAreaRecord:${id}`] ?? null), tabId), null);
+  // No second selection while recording, nor a selection nobody asked for.
+  assert.equal((await send({ action: 'startRecording', tabId, area: true })).error, 'busy');
+  await new Promise((r) => setTimeout(r, 3200));
+  const known = new Set(ctx.pages());
+  assert.equal((await send({ action: 'stopRecording' })).success, true);
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 30000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  assert.equal(await page.$('#imagetoolkit-record-frame'), null);
+
+  // A video of the area, at its own size.
+  const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+  const video = await viewer.evaluate(async () => {
+    const v = document.getElementById('shot');
+    const blob = await (await fetch(v.src)).blob();
+    return { tag: v.tagName, type: blob.type, size: blob.size, w: v.videoWidth, h: v.videoHeight, duration: v.duration, frames: ITK.webm.read(new Uint8Array(await blob.arrayBuffer())).frames.length };
+  });
+  assert.equal(video.tag, 'VIDEO');
+  assert.equal(video.type, 'video/webm');
+  assert.equal(video.w, even(Math.round(400 * dpr)));
+  assert.equal(video.h, even(Math.round(200 * dpr)));
+  assert.ok(video.duration > 2.5 && video.duration < 6, `duration ${video.duration}`);
+  assert.ok(video.frames >= 3, `frames ${video.frames}`);
+  assert.match(await viewer.textContent('#parts-text'), /^WebM · \d+ \S+ · \d+\.\d s · /);
+  assert.equal(await viewer.isVisible('#btn-trim'), true);
+  for (const sel of ['#btn-crop', '#btn-annotate', '#view-format', '#btn-copy', '#btn-pdf']) assert.equal(await viewer.isVisible(sel), false, sel);
+
+  // Cut: keep from 1.0 s to 2.0 s.
+  await viewer.click('#btn-trim');
+  await viewer.waitForSelector('#trim-bar:not([hidden])');
+  assert.equal(await viewer.evaluate(() => document.getElementById('trim-end').value), await viewer.evaluate(() => document.getElementById('trim-end').max));
+  await viewer.evaluate(() => {
+    for (const [id, value] of [['trim-start', 1000], ['trim-end', 2000]]) {
+      const input = document.getElementById(id);
+      input.value = String(value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  assert.equal(await viewer.textContent('#trim-length'), '1.0 s');
+  await viewer.click('#trim-apply');
+  await viewer.waitForSelector('#trim-bar[hidden]', { state: 'attached' });
+  const cut = await waitFor(() => viewer.evaluate(async () => {
+    const v = document.getElementById('shot');
+    if (v.readyState < 1) return null;
+    const blob = await (await fetch(v.src)).blob();
+    return { type: blob.type, size: blob.size, duration: v.duration, w: v.videoWidth };
+  }), 15000);
+  assert.equal(cut.type, 'video/webm');
+  assert.ok(Math.abs(cut.duration - 1) < 0.15, `cut duration ${cut.duration}`);
+  assert.equal(cut.w, video.w);
+  assert.match(await viewer.textContent('#parts-text'), /^WebM · \d+ \S+ · 1\.0 s · /);
+
+  // Save keeps the cut video as it is.
+  const before = await sw.evaluate(() => chrome.downloads.search({}).then((d) => d.length));
+  await viewer.click('#btn-save');
+  const item = await waitFor(() => sw.evaluate((n) => chrome.downloads.search({ orderBy: ['-startTime'] }).then((d) => (d.length > n && d[0].state === 'complete' ? d[0] : null)), before), 15000);
+  assert.equal(item.mime, 'video/webm');
+  // (Playwright names downloads itself; the name asked for ends in .webm.)
+  assert.match(await viewer.evaluate(() => ITK.buildFilename('data:,', { format: 'webm', sourceName: 'recording' })), /\.webm$/);
+  assert.equal(item.fileSize, cut.size);
+
+  // The recent captures keep the recording as it was, with a picture of its first frame.
+  const entry = await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l[0] && { type: l[0].parts[0].type, size: l[0].size, video: l[0].meta?.video, thumb: l[0].thumb?.size, w: l[0].width })));
+  assert.equal(entry.type, 'video/webm');
+  assert.equal(entry.size, video.size);
+  assert.equal(entry.w, video.w);
+  assert.ok(entry.thumb > 0 && entry.video.frames > 0);
+  await viewer.close();
+  await ui.click('#tab-btn-tools');
+  await ui.evaluate(() => renderHistory());
+  await ui.waitForSelector('#history-list .hist-gif');
+  assert.equal(await ui.textContent('#history-list .hist-gif'), 'WebM');
+  await ui.click('#tab-btn-images');
+  await sw.evaluate(async () => { const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, recordFormat: 'gif' } }); });
+  await page.close();
+});
+
+test('recording an area: when the window is resized, the recording keeps to the outlined part of the page', async () => {
+  const key = await sw.evaluate(async () => {
+    // The page as screenshots: red up to x=100, blue to x=200, green beyond (only once the
+    // window is wider). The area is the middle half of the first, 200 px wide, window.
+    const shot = async (width) => {
+      const c = new OffscreenCanvas(width, 100), x = c.getContext('2d');
+      x.fillStyle = '#ff0000'; x.fillRect(0, 0, 100, 100);
+      x.fillStyle = '#0000ff'; x.fillRect(100, 0, 100, 100);
+      x.fillStyle = '#00ff00'; x.fillRect(200, 0, Math.max(0, width - 200), 100);
+      return blobToDataUrl(await c.convertToBlob({ type: 'image/png' }));
+    };
+    await offscreenRequest({ action: 'record-start', format: 'gif', maxWidth: 960, maxHeight: 960, fps: 10, crop: { x: 0.25, y: 0, width: 0.5, height: 1 } });
+    await offscreenRequest({ action: 'record-frame', dataUrl: await shot(200), at: 1000 });
+    await offscreenRequest({ action: 'record-frame', dataUrl: await shot(400), at: 1100 });
+    const res = await offscreenRequest({ action: 'record-stop' }, 30000);
+    return res.key;
+  });
+  const pixels = await ui.evaluate(async (k) => {
+    const blob = await ITK.handoff.get(k);
+    await ITK.handoff.remove(k).catch(() => {});
+    const dec = new ImageDecoder({ data: blob.stream(), type: 'image/gif' });
+    await dec.tracks.ready;
+    await dec.completed;
+    const { image } = await dec.decode({ frameIndex: dec.tracks.selectedTrack.frameCount - 1 });
+    const c = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d');
+    c.drawImage(image, 0, 0);
+    const at = (x) => [...c.getImageData(x, 50, 1, 1).data].slice(0, 3);
+    const out = { width: image.displayWidth, left: at(25), right: at(75) };
+    image.close(); dec.close();
+    return out;
+  }, key);
+  assert.deepEqual(pixels, { width: 100, left: [255, 0, 0], right: [0, 0, 255] });
+});
+
+test('recordings are cut exactly: a GIF keeps its colours and timing, a WebM its frames, between the two times', async () => {
+  await ui.evaluate(async () => {
+    for (const src of ['lib/gif.js', 'lib/webm.js', 'lib/recording.js']) {
+      if (src === 'lib/webm.js' && ITK.webm) continue;
+      if (src === 'lib/recording.js' && ITK.recording) continue;
+      if (src === 'lib/gif.js' && ITK.gif) continue;
+      await new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = src; s.onload = resolve; s.onerror = reject; document.head.append(s); });
+    }
+  });
+  const res = await ui.evaluate(async () => {
+    const W = 64, H = 48, R = ITK.recording;
+    const canvas = new OffscreenCanvas(W, H);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const colour = (i) => [(i * 37) % 256, (i * 91) % 256, 200];
+    const gif = new ITK.gif.GifEncoder(W, H);
+    const codec = await R.pickCodec(W, H, 10);
+    const out = R.collector();
+    const enc = new VideoEncoder({ output: (c) => out.output(c), error: () => {} });
+    enc.configure(R.videoConfig(codec, W, H, 10));
+    for (let i = 0; i < 30; i++) {
+      ctx.fillStyle = `rgb(${colour(i)})`;
+      ctx.fillRect(0, 0, W, H);
+      gif.addFrame(ctx.getImageData(0, 0, W, H).data, i * 100);
+      const f = new VideoFrame(canvas, { timestamp: i * 100000 });
+      enc.encode(f, { keyFrame: i % 20 === 0 });
+      f.close();
+    }
+    await enc.flush();
+    const g = gif.finish(3000);
+    const gifBlob = new Blob([g.bytes], { type: 'image/gif' });
+    const webm = new Blob([ITK.webm.write({ codec, width: W, height: H, frames: out.frames, duration: 3000 })], { type: 'video/webm' });
+    const tg = await R.trim(gifBlob, 1250, 2000);
+    const short = await R.trim(gifBlob, 1250, 1950);
+    const shortLine = await R.timeline(short.blob);
+    const tw = await R.trim(webm, 1250, 2000);
+    const lg = await R.timeline(tg.blob), lw = await R.timeline(tw.blob);
+    const dec = new ImageDecoder({ data: tg.blob.stream(), type: 'image/gif' });
+    await dec.tracks.ready;
+    const { image } = await dec.decode({ frameIndex: 0 });
+    const c2 = new OffscreenCanvas(W, H).getContext('2d');
+    c2.drawImage(image, 0, 0);
+    image.close();
+    const back = ITK.webm.read(new Uint8Array(await webm.arrayBuffer()));
+    return {
+      codec, gif: { times: lg.times, duration: lg.duration, first: [...c2.getImageData(1, 1, 1, 1).data].slice(0, 3) },
+      webm: { times: lw.times, duration: lw.duration, keys: back.frames.filter((f) => f.key).map((f) => f.time), n: back.frames.length },
+      expect: colour(12),
+      short: { duration: short.duration, timeline: shortLine.duration, times: shortLine.times },
+    };
+  });
+  assert.ok(['vp9', 'vp8'].includes(res.codec), res.codec);
+  // The frame on screen at 1.25 s (the 12th, shown from 1.2 s) starts the cut; then every 100 ms.
+  assert.deepEqual(res.gif.times, [0, 50, 150, 250, 350, 450, 550, 650]);
+  assert.equal(res.gif.duration, 750);
+  // A cut ending 50 ms into the last frame ends there, not a tenth of a second later.
+  assert.deepEqual(res.short, { duration: 700, timeline: 700, times: [0, 50, 150, 250, 350, 450, 550, 650] });
+  assert.deepEqual(res.gif.first, res.expect);
+  assert.deepEqual(res.webm.times, [0, 50, 150, 250, 350, 450, 550, 650]);
+  assert.equal(res.webm.duration, 750);
+  // The writer keeps every frame and the encoder's key frames, so a cut decodes from the right one.
+  assert.equal(res.webm.n, 30);
+  assert.deepEqual(res.webm.keys, [0, 2000]);
 });
 
 test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {
