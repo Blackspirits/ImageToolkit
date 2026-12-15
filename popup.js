@@ -1572,6 +1572,7 @@ function initRecording() {
     menu.togglePopover();
   });
   menu.addEventListener('beforetoggle', (e) => {
+    button.setAttribute('aria-expanded', String(e.newState === 'open'));
     if (e.newState !== 'open') return;
     const r = button.getBoundingClientRect();
     const width = Math.min(260, innerWidth - 24);
@@ -1580,9 +1581,7 @@ function initRecording() {
     menu.style.top = `${Math.round(r.bottom + 6)}px`;
   });
   menu.addEventListener('toggle', (e) => {
-    const open = e.newState === 'open';
-    button.setAttribute('aria-expanded', String(open));
-    if (open) format.querySelector('.seg.active')?.focus();
+    if (e.newState === 'open') format.querySelector('.seg.active')?.focus();
     else if (menu.contains(document.activeElement) || document.activeElement === document.body) button.focus();
   });
   $('btn-record-tab').addEventListener('click', () => beginRecording(false));
