@@ -14,7 +14,7 @@ Every cut has the same elements in the same place: frame, sun, a mountain with a
 
 | Cut | File | Use | Stroke | Finish |
 |---|---|---|---|---|
-| Master | `logo.svg` | 64 px and up (exported at 128–1024 px) | 64 | Four-stop gradient, highlight, shade, inner edge, soft glyph shadow |
+| Master | `logo.svg` | 64 px and up (exported at 128 px) | 64 | Four-stop gradient, highlight, shade, inner edge, soft glyph shadow |
 | Compact | `logo-compact.svg` | 24–63 px (32 and 48 px icons) | 88 | Four-stop gradient, lighter highlight and shade, no shadow |
 | Micro | `logo-micro.svg` | Below 24 px (16 px icon) | 112 | Three-stop gradient, no effects |
 

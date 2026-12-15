@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const svg = (name) => `data:image/svg+xml;base64,${readFileSync(`docs/brand/${name}`).toString('base64')}`;
 // Same drawing in all three; only stroke weight and finish change (see docs/brand/README.md).
-const MASTER = svg('logo.svg'); // 64 px and up (every export here is 128 px or larger)
+const MASTER = svg('logo.svg'); // 64 px and up (the 128 px exports)
 const COMPACT = svg('logo-compact.svg'); // 32/48 px
 const MICRO = svg('logo-micro.svg'); // 16 px
 
@@ -17,16 +17,7 @@ const TARGETS = [
   ['icons/icon48.png', COMPACT, 48, 48],
   // Chrome Web Store: 96 px artwork with 16 px of transparent padding (room for the shadow).
   ['icons/icon128.png', MASTER, 128, 96],
-  ['icons/logo16.png', MICRO, 16, 16],
-  ['icons/logo32.png', COMPACT, 32, 32],
-  ['icons/logo48.png', COMPACT, 48, 48],
   ['icons/logo128.png', MASTER, 128, 128],
-  ['icons/logo256.png', MASTER, 256, 256],
-  ['icons/logo256-rounded.png', MASTER, 256, 256],
-  ['icons/logo512.png', MASTER, 512, 512],
-  ['icons/logo512-rounded.png', MASTER, 512, 512],
-  ['icons/logo1024.png', MASTER, 1024, 1024],
-  ['icons/logo.png', MASTER, 1024, 1024],
 ];
 
 const browser = await chromium.launch();

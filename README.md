@@ -5,20 +5,24 @@
   </picture>
 </h1>
 
-> **The browser extension to find, save, convert, capture, crop and optimize images — 100% local, zero tracking.**
+> **The browser extension to find, save, convert, capture, record, crop and optimize images — 100% local, zero tracking.**
 
+[![Release](https://img.shields.io/github/v/release/Blackspirits/ImageToolkit?style=flat-square&labelColor=313244)](https://github.com/Blackspirits/ImageToolkit/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square&labelColor=313244)](LICENSE)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-green?style=flat-square&labelColor=313244)](https://developer.chrome.com/docs/extensions/mv3/)
+[![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-4285F4?style=flat-square&logo=googlechrome&logoColor=white&labelColor=313244)](#-installation)
 [![CI](https://github.com/BlackSpirits/ImageToolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/BlackSpirits/ImageToolkit/actions/workflows/ci.yml)
 
 ---
 
-## 🎨 Brand
+## ⚡ At a glance
 
-The mark is a single continuous image frame that opens into an export arrow: find an image, work on it, take it with you. It sits on a sapphire → blue → mauve tile from the Catppuccin palette, which the interface also uses: Latte in the light theme, Mocha in the dark one.
-
-- Vector sources and usage rules live in [`docs/brand`](docs/brand): three cuts of the mark (Master for 64 px and up, Compact for 32/48 px, Micro for 16 px) and the light/dark wordmark.
-- `npm run build:icons` renders every PNG in `icons/` from those sources, including the 128 px store icon with the 16 px padding the Chrome Web Store asks for.
+- **Find** every image on a page, in its iframes or in every tab of the window, and filter out logos, icons and ads
+- **Save** them as they are or converted to PNG, JPG or WebP, one by one or as a ZIP, with file names you choose
+- **Capture** an area, an element, the visible part or the full page, then save it as an image or a PDF with clickable links
+- **Record** the tab as an animated GIF, for up to a minute
+- **Edit**: crop, resize with presets, and annotate or redact before sharing
+- **Private**: everything runs in your browser; nothing is sent to the author
 
 ## 📸 Screenshots
 
@@ -62,7 +66,17 @@ Capture an **area**, the **visible page** (both with an optional 3/5/10-second d
 
 An **area** belongs to the page: scroll while drawing (or drag against the top or bottom edge) to take more than one screen, its top staying where you started. Once drawn, move it or pull its handles, then **Capture**, **Copy** it straight to the clipboard, or **Cancel** (Enter, Ctrl+C and Esc do the same).
 
-The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, save as **PDF** (A4 or Letter pages, portrait or landscape, or the whole image on tall pages, with the page's **links still clickable**), **Print**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally at full resolution: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, a very long page is split into parts (saved together as a ZIP) instead of being scaled down, progress shows on the toolbar icon and **Esc** cancels. **Capture an element** (a post, a table, a chart) by pointing at it: the wheel or ↑/↓ picks a larger or smaller one, and one taller than the window is captured whole. Start any capture from the panel, by right-clicking the toolbar icon, or with a shortcut: `Alt+Shift+S` for an area, `Alt+Shift+I` opens the panel, and the others can be set in `chrome://extensions/shortcuts`.
+The result opens in a **new tab next to the page**, whole and at the page's own width. Scroll through it or fit all of it in the window (a click on the image switches), then:
+- **Save** it as PNG, JPG or WebP, or **Copy** it
+- Save it as a **PDF**: A4 or Letter pages, portrait or landscape, or the whole image on tall pages, with the page's **links still clickable**
+- **Print** it
+- **Crop** or **Annotate** it in the same tab, and come back with **Back to screenshot**
+
+**Full-page captures** are stitched locally at full resolution. Fixed headers and chat buttons appear once instead of on every slice, and the scrollbar is left out. A very long page is split into parts (saved together as a ZIP) instead of being scaled down. Progress shows on the toolbar icon, and **Esc** cancels.
+
+**Capture an element** (a post, a table, a chart) by pointing at it: the wheel or ↑/↓ picks a larger or smaller one, and one taller than the window is captured whole.
+
+Start any capture from the panel, by right-clicking the toolbar icon, or with a shortcut: `Alt+Shift+S` for an area and `Alt+Shift+I` to open the panel. The others can be set in `chrome://extensions/shortcuts`.
 
 **Record the tab as a GIF** (up to a minute): the time shows on the toolbar icon and the panel has a **Stop** button. Started from the toolbar icon or a shortcut, the tab's own video is recorded at about 10 frames a second; otherwise it is made of screenshots, about two a second. The GIF is encoded locally as it is recorded and opens in the viewer, where it plays and is saved as it is.
 
@@ -89,6 +103,7 @@ Select images and download them one by one (never one Save As dialog per image) 
 - Default quality and format, resize behavior (center crop or fit/letterbox)
 - Save As dialog, notifications, side panel or popup
 - Subfolder, file name pattern (original, system, custom prefix or a **template** with `{name}` `{site}` `{domain}` `{title}` `{index}` `{width}` `{height}` `{format}` `{date}` `{time}` and `/` for folders, with a live preview), convert-on-download (optionally only some source types, e.g. WebP and AVIF), ZIP by default
+- Keep recent captures, or turn them off and delete them
 - Editor presets: show or hide each group (aspect ratios, social media, common sizes, TMDB, TheTVDB) and add up to 24 sizes of your own
 - Optional, off-by-default reverse image search with Google Lens, Bing, Yandex, TinEye or SauceNAO (one opens at once; several get a menu)
 - Auto / light / dark theme (auto follows the system; the panel button switches between light and dark) and 18 interface languages
@@ -105,21 +120,28 @@ Select images and download them one by one (never one Save As dialog per image) 
 - **No cookies on automatic requests** — thumbnails and size checks go only to the image addresses found in the page, without your cookies
 - **`host_permissions: <all_urls>`** — needed to scan pages and to fetch cross-origin images for conversion. Optional actions such as reverse image search only run when enabled and clicked. A one-line script (`hook.js`) remembers where each page was last right-clicked, so the context menu can find an image under a layer; it reads nothing else and sends nothing.
 
+- **Tab recording only when you start it** — `tabCapture` is used for one minute at most, without sound, and the GIF is encoded locally
+- **Recent captures stay on this computer** — kept for 30 days at most, never synced, and they can be deleted or turned off
+
 See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 
 ---
 
 ## 🚀 Installation
 
+Requires Chrome 116 or later (or another Chromium-based browser, such as Edge or Brave).
+
 ### From Chrome Web Store
 *(Coming soon)*
 
-### Manual (Developer Mode)
-1. Download or clone this repository
+### From a release (Developer Mode)
+1. Download `ImageToolkit-vX.Y.Z-webstore.zip` from the [latest release](https://github.com/Blackspirits/ImageToolkit/releases/latest) and unzip it
 2. Open `chrome://extensions/`
 3. Enable **Developer mode**
 4. Click **Load unpacked**
-5. Select the project folder
+5. Select the unzipped folder
+
+To try the latest code instead, clone this repository and select the project folder in step 5.
 
 ---
 
@@ -128,8 +150,8 @@ See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
 ```
 ImageToolkit/
 ├── manifest.json          MV3 manifest
-├── background.js          Service worker: menus, commands, routing, downloads, capture, probing
-├── offscreen.html/js      Canvas engine: conversion, resize, crop (+ clipboard fallback)
+├── background.js          Service worker: menus, commands, routing, downloads, capture, recording, probing
+├── offscreen.html/js      Canvas engine: conversion, resize, crop, full-page stitching, GIF recording (+ clipboard fallback)
 ├── content.js             Image scanner (injected on demand)
 ├── capture.js             Area-selection overlay (injected on demand)
 ├── pick.js                Element picker for element capture (injected on demand)
@@ -143,7 +165,7 @@ ImageToolkit/
 │   ├── ui.js / ui.css     Design tokens and shared UI components
 │   ├── handoff.js         IndexedDB handoff of images between contexts
 │   ├── annotate.js        Editor annotations: redact, pixelate, blur, shapes, pen, text, steps
-│   ├── pdf.js             Minimal PDF writer (JPEG pages) for the capture viewer
+│   ├── pdf.js             Minimal PDF writer (JPEG pages, clickable links) for the capture viewer
 │   ├── gif.js             Animated GIF encoder (per-frame palettes, changed areas only) for recordings
 │   ├── history.js         Recent captures, kept in IndexedDB on this computer
 │   └── jszip / cropper    Bundled third-party libraries (MIT)
@@ -162,11 +184,19 @@ ImageToolkit/
 - **Bounded work** — image size, canvas area, the scan's message size, probe requests and bytes, preview downloads and ZIP size are all capped, per item and in total
 - **No frameworks** — plain JS/CSS, system fonts, one SVG icon sprite
 
+### 🎨 Brand
+
+The mark is a single continuous image frame that opens into an export arrow: find an image, work on it, take it with you. It sits on a sapphire → blue → mauve tile from the Catppuccin palette, which the interface also uses: Latte in the light theme, Mocha in the dark one.
+
+- Vector sources and usage rules live in [`docs/brand`](docs/brand): three cuts of the mark (Master for 64 px and up, Compact for 32/48 px, Micro for 16 px) and the light/dark wordmark.
+- `npm run build:icons` renders every PNG in `icons/` from those sources, including the 128 px store icon with the 16 px padding the Chrome Web Store asks for.
+
 ---
 
 ## 🧪 Development
 
 ```bash
+npm run check      # validate + check:contrast + test, the fast checks to run before a commit
 npm run validate   # manifest, file references, JS syntax, i18n parity/placeholders/usage
 npm run check:contrast # WCAG AA for every text/background token pair, both themes
 npm test           # unit tests (node:test, no dependencies)
