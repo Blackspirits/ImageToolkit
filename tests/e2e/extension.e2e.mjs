@@ -3022,6 +3022,8 @@ test('recording an area as WebM: chosen on the page, outlined while it records, 
   assert.equal(await ui.textContent('#record-format-hint'), await ui.evaluate(() => t('recordWebmHint')));
   await waitFor(() => sw.evaluate(() => chrome.storage.sync.get('settings').then(({ settings }) => settings.recordFormat === 'webm')));
   await ui.click('#btn-record-area');
+  // The area being chosen is kept in session storage, so a worker stopped meanwhile still knows it.
+  assert.equal(await sw.evaluate((id) => chrome.storage.session.get(`pendingAreaRecord:${id}`).then((o) => o[`pendingAreaRecord:${id}`]?.format), tabId), 'webm');
   assert.equal(await ui.evaluate(() => document.getElementById('record-menu').matches(':popover-open')), false);
 
   // The area is drawn on the page, inside the window; Record starts on it.
@@ -3039,6 +3041,8 @@ test('recording an area as WebM: chosen on the page, outlined while it records, 
   // Outlined just outside the area, so the outline is never in the recording.
   const outline = await page.evaluate(() => { const r = document.getElementById('imagetoolkit-record-frame')?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; });
   assert.deepEqual(outline, [96, 26, 408, 208]);
+  // The selection was used up: a second Record from the page starts nothing.
+  assert.equal(await sw.evaluate((id) => chrome.storage.session.get(`pendingAreaRecord:${id}`).then((o) => o[`pendingAreaRecord:${id}`] ?? null), tabId), null);
   // No second selection while recording, nor a selection nobody asked for.
   assert.equal((await send({ action: 'startRecording', tabId, area: true })).error, 'busy');
   await new Promise((r) => setTimeout(r, 3200));
@@ -3115,6 +3119,40 @@ test('recording an area as WebM: chosen on the page, outlined while it records, 
   await page.close();
 });
 
+test('recording an area: when the window is resized, the recording keeps to the outlined part of the page', async () => {
+  const key = await sw.evaluate(async () => {
+    // The page as screenshots: red up to x=100, blue to x=200, green beyond (only once the
+    // window is wider). The area is the middle half of the first, 200 px wide, window.
+    const shot = async (width) => {
+      const c = new OffscreenCanvas(width, 100), x = c.getContext('2d');
+      x.fillStyle = '#ff0000'; x.fillRect(0, 0, 100, 100);
+      x.fillStyle = '#0000ff'; x.fillRect(100, 0, 100, 100);
+      x.fillStyle = '#00ff00'; x.fillRect(200, 0, Math.max(0, width - 200), 100);
+      return blobToDataUrl(await c.convertToBlob({ type: 'image/png' }));
+    };
+    await offscreenRequest({ action: 'record-start', format: 'gif', maxWidth: 960, maxHeight: 960, fps: 10, crop: { x: 0.25, y: 0, width: 0.5, height: 1 } });
+    await offscreenRequest({ action: 'record-frame', dataUrl: await shot(200), at: 1000 });
+    await offscreenRequest({ action: 'record-frame', dataUrl: await shot(400), at: 1100 });
+    const res = await offscreenRequest({ action: 'record-stop' }, 30000);
+    return res.key;
+  });
+  const pixels = await ui.evaluate(async (k) => {
+    const blob = await ITK.handoff.get(k);
+    await ITK.handoff.remove(k).catch(() => {});
+    const dec = new ImageDecoder({ data: blob.stream(), type: 'image/gif' });
+    await dec.tracks.ready;
+    await dec.completed;
+    const { image } = await dec.decode({ frameIndex: dec.tracks.selectedTrack.frameCount - 1 });
+    const c = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext('2d');
+    c.drawImage(image, 0, 0);
+    const at = (x) => [...c.getImageData(x, 50, 1, 1).data].slice(0, 3);
+    const out = { width: image.displayWidth, left: at(25), right: at(75) };
+    image.close(); dec.close();
+    return out;
+  }, key);
+  assert.deepEqual(pixels, { width: 100, left: [255, 0, 0], right: [0, 0, 255] });
+});
+
 test('recordings are cut exactly: a GIF keeps its colours and timing, a WebM its frames, between the two times', async () => {
   await ui.evaluate(async () => {
     for (const src of ['lib/gif.js', 'lib/webm.js', 'lib/recording.js']) {
@@ -3147,6 +3185,8 @@ test('recordings are cut exactly: a GIF keeps its colours and timing, a WebM its
     const gifBlob = new Blob([g.bytes], { type: 'image/gif' });
     const webm = new Blob([ITK.webm.write({ codec, width: W, height: H, frames: out.frames, duration: 3000 })], { type: 'video/webm' });
     const tg = await R.trim(gifBlob, 1250, 2000);
+    const short = await R.trim(gifBlob, 1250, 1950);
+    const shortLine = await R.timeline(short.blob);
     const tw = await R.trim(webm, 1250, 2000);
     const lg = await R.timeline(tg.blob), lw = await R.timeline(tw.blob);
     const dec = new ImageDecoder({ data: tg.blob.stream(), type: 'image/gif' });
@@ -3160,12 +3200,15 @@ test('recordings are cut exactly: a GIF keeps its colours and timing, a WebM its
       codec, gif: { times: lg.times, duration: lg.duration, first: [...c2.getImageData(1, 1, 1, 1).data].slice(0, 3) },
       webm: { times: lw.times, duration: lw.duration, keys: back.frames.filter((f) => f.key).map((f) => f.time), n: back.frames.length },
       expect: colour(12),
+      short: { duration: short.duration, timeline: shortLine.duration, times: shortLine.times },
     };
   });
   assert.ok(['vp9', 'vp8'].includes(res.codec), res.codec);
   // The frame on screen at 1.25 s (the 12th, shown from 1.2 s) starts the cut; then every 100 ms.
   assert.deepEqual(res.gif.times, [0, 50, 150, 250, 350, 450, 550, 650]);
   assert.equal(res.gif.duration, 750);
+  // A cut ending 50 ms into the last frame ends there, not a tenth of a second later.
+  assert.deepEqual(res.short, { duration: 700, timeline: 700, times: [0, 50, 150, 250, 350, 450, 550, 650] });
   assert.deepEqual(res.gif.first, res.expect);
   assert.deepEqual(res.webm.times, [0, 50, 150, 250, 350, 450, 550, 650]);
   assert.equal(res.webm.duration, 750);

@@ -476,22 +476,32 @@ async function recordFrame({ dataUrl, at }) {
   return { success: true, frames: rec.frames };
 }
 
-// The first frame sets the size; a later frame of another size (the window was resized) is
-// fitted in, centred.
+// The first frame sets the size. The whole tab: a later frame of another size (the window was
+// resized) is fitted in, centred. An area: it stays on the same pixels of the page, where its
+// outline is, whatever the window's new size (what falls outside the window is left black).
 function recordDraw(rec, source, sourceWidth, sourceHeight, at) {
   if (!(sourceWidth > 0 && sourceHeight > 0) || rec.ended) return;
-  const crop = rec.crop || { x: 0, y: 0, width: 1, height: 1 };
-  const sx = crop.x * sourceWidth, sy = crop.y * sourceHeight;
-  const sw = Math.max(1, crop.width * sourceWidth), sh = Math.max(1, crop.height * sourceHeight);
+  let sx = 0, sy = 0, sw = sourceWidth, sh = sourceHeight;
+  if (rec.crop) {
+    const c = rec.crop;
+    rec.cropPx ||= { x: c.x * sourceWidth, y: c.y * sourceHeight, width: Math.max(1, c.width * sourceWidth), height: Math.max(1, c.height * sourceHeight) };
+    ({ x: sx, y: sy, width: sw, height: sh } = rec.cropPx);
+  }
   if (!rec.ctx) recordSetup(rec, sw, sh, at);
   // The video encoder fell behind (a slow computer): this frame is skipped, the last one stays.
   if (rec.video && rec.video.encoder.encodeQueueSize > 6) return;
   const { ctx, width, height } = rec;
-  const scale = Math.min(width / sw, height / sh);
-  const w = sw * scale, h = sh * scale;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(source, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h);
+  if (rec.crop) {
+    const scale = width / sw;
+    const vw = Math.min(sw, sourceWidth - sx), vh = Math.min(sh, sourceHeight - sy);
+    if (vw > 0 && vh > 0) ctx.drawImage(source, sx, sy, vw, vh, 0, 0, vw * scale, vh * scale);
+  } else {
+    const scale = Math.min(width / sw, height / sh);
+    const w = sw * scale, h = sh * scale;
+    ctx.drawImage(source, sx, sy, sw, sh, (width - w) / 2, (height - h) / 2, w, h);
+  }
   if (rec.gif) {
     if (rec.gif.addFrame(ctx.getImageData(0, 0, width, height).data, at)) rec.frames++;
     if (rec.gif.out.length > RECORD_MAX_BYTES.gif) { rec.ended = 'size'; recordTick(rec); }

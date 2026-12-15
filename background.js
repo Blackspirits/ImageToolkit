@@ -1652,7 +1652,21 @@ let recording;            // { tabId, windowId, startedAt, mode: 'tab' | 'shots'
 let recordStarting = false;
 let recordStopping = null;
 let shotsRunning = false;
-const pendingAreaRecord = new Map(); // tabId → { format, delay }, while the area is chosen
+// While an area to record is chosen on the page: { format, delay, at }, kept in session storage
+// so a service worker stopped while the user takes their time still knows about it.
+const PENDING_AREA_MAX_MS = 60 * 60 * 1000;
+const pendingAreaName = (tabId) => `pendingAreaRecord:${tabId}`;
+const pendingAreaRecord = {
+  set: (tabId, value) => chrome.storage.session.set({ [pendingAreaName(tabId)]: { ...value, at: Date.now() } }).catch(() => {}),
+  delete: (tabId) => chrome.storage.session.remove(pendingAreaName(tabId)).catch(() => {}),
+  async take(tabId) {
+    const name = pendingAreaName(tabId);
+    const { [name]: value } = await chrome.storage.session.get(name).catch(() => ({}));
+    if (!value) return null;
+    await chrome.storage.session.remove(name).catch(() => {});
+    return Date.now() - (value.at || 0) < PENDING_AREA_MAX_MS ? value : null;
+  },
+};
 
 async function recordingState() {
   if (recording !== undefined) return recording;
@@ -1719,7 +1733,7 @@ async function startRecording(tabId, delaySeconds = 0, { area = false, format } 
     return { error: 'restricted' };
   }
   if (area) {
-    pendingAreaRecord.set(tabId, { format, delay: delaySeconds });
+    await pendingAreaRecord.set(tabId, { format, delay: delaySeconds });
     const strings = { hint: t('captureHint'), cancel: t('cancel'), recordHint: t('recordAreaHint'), record: t('recordAction') };
     try {
       await chrome.scripting.executeScript({
@@ -1729,7 +1743,7 @@ async function startRecording(tabId, delaySeconds = 0, { area = false, format } 
       });
       await chrome.scripting.executeScript({ target: { tabId }, files: ['capture.js'] });
     } catch {
-      pendingAreaRecord.delete(tabId);
+      await pendingAreaRecord.delete(tabId);
       return { error: 'restricted' };
     }
     return { success: true, selecting: true };
@@ -1740,9 +1754,8 @@ async function startRecording(tabId, delaySeconds = 0, { area = false, format } 
 // The area chosen on the page (window coordinates): the recording starts on it.
 async function recordSelection(tab, message, frameId = 0) {
   if (!Number.isInteger(tab?.id) || frameId !== 0) return { error: 'Invalid sender' };
-  const pending = pendingAreaRecord.get(tab.id);
+  const pending = await pendingAreaRecord.take(tab.id);
   if (!pending) return { error: 'notSelecting' };
-  pendingAreaRecord.delete(tab.id);
   const r = message?.rect, v = message?.view;
   const n = (value) => Number(value);
   if (![r?.x, r?.y, r?.width, r?.height, v?.width, v?.height].map(n).every(Number.isFinite) || !(n(v.width) >= 1 && n(v.height) >= 1) || !(n(r.width) >= 1 && n(r.height) >= 1)) {
