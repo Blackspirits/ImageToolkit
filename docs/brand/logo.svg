@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="ImageToolkit">
   <defs>
-    <linearGradient id="bg" x1="0.08" y1="0.02" x2="0.92" y2="0.98"><stop offset="0" stop-color="#1FC8F2"/><stop offset="0.42" stop-color="#5A6BFF"/><stop offset="0.78" stop-color="#7F55F5"/><stop offset="1" stop-color="#A24DEE"/></linearGradient>
+    <linearGradient id="bg" x1="0.08" y1="0.02" x2="0.92" y2="0.98"><stop offset="0" stop-color="#209FB5"/><stop offset="0.42" stop-color="#1E66F5"/><stop offset="0.78" stop-color="#6B45F2"/><stop offset="1" stop-color="#8839EF"/></linearGradient>
     <radialGradient id="hl" cx="0.28" cy="0.16" r="0.75">
       <stop offset="0" stop-color="#fff" stop-opacity="0.18"/>
       <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>

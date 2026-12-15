@@ -1,32 +1,32 @@
-# Translation Audit — Unreleased (after v2.3.5)
+# Translation Audit — 2.5.0
 
-Total keys: 162  
-Audit date: 2026-09-29
+Total keys: 264  
+Audit date: 2026-10-24
 
 ## Coverage
 
-All 18 locale packs have 162/162 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
+All 18 locale packs have 264/264 keys present (0 missing). `npm run validate` enforces key parity, identical placeholders and `$TOKENS$` in every locale, and fails on keys that are defined but unused or used but undefined.
 
 | Locale | Keys | Identical to EN |
 |--------|------|-----------------|
-| ar | 162 | 2 |
-| de | 162 | 23 |
-| en | 162 | — |
-| es | 162 | 13 |
-| fr | 162 | 12 |
-| it | 162 | 13 |
-| ja | 162 | 4 |
-| ko | 162 | 4 |
-| nl | 162 | 14 |
-| pl | 162 | 8 |
-| pt_BR | 162 | 11 |
-| pt_PT | 162 | 11 |
-| ru | 162 | 2 |
-| tr | 162 | 9 |
-| uk | 162 | 2 |
-| vi | 162 | 8 |
-| zh_CN | 162 | 2 |
-| zh_TW | 162 | 2 |
+| ar | 264 | 2 |
+| de | 264 | 26 |
+| en | 264 | — |
+| es | 264 | 13 |
+| fr | 264 | 16 |
+| it | 264 | 13 |
+| ja | 264 | 4 |
+| ko | 264 | 4 |
+| nl | 264 | 15 |
+| pl | 264 | 9 |
+| pt_BR | 264 | 11 |
+| pt_PT | 264 | 11 |
+| ru | 264 | 2 |
+| tr | 264 | 9 |
+| uk | 264 | 2 |
+| vi | 264 | 10 |
+| zh_CN | 264 | 2 |
+| zh_TW | 264 | 2 |
 
 ## Why "identical to EN" ≠ "untranslated"
 
@@ -55,7 +55,9 @@ The following items in `resize.html` are **not** routed through `messages.json`:
 
 ## Changelog
 
-- Unreleased: 162 keys. Added 13 keys for the redesigned UI (capture visible page, copy image/URLs, paste hint, filters, batch result, restricted-page and capture errors, empty-state hint, capture shortcut) in all 18 locales. Translated the theme labels that were still in English in ru, uk and tr, and the automatic theme label in pl. Removed 10 unused keys (`cmdQuickSave`, `presets`, `presetFree`, `resize`, `errorOnSaving`, `lockRatio`, `pTransform`, `pRotate`, `pHorizontal`, `pVertical`).
+- v2.5.0: 264 keys (+75). Full-page capture, annotate tools (pixelate, blur, box, arrow, text, highlight, colour, thickness, undo/redo), all-tabs scan scope and tab filter, auto-scroll, file name templates and their variables, capture viewer (fit to window, crop, annotate, back to screenshot), support dialog, area capture buttons, PDF and print, parts, new annotate tools, redact tool, transparency backgrounds, copy link, lossless quality label, all translated in the 18 locales.
+- v2.4.1: 189 keys (+10). Editor presets in Settings (groups, own presets). English switched to sentence case; Portuguese (Portugal) consistent "tu" form, sentence case, "Cinzento", "Esc".
+- v2.4.0: 162 keys. Added 13 keys for the redesigned UI (capture visible page, copy image/URLs, paste hint, filters, batch result, restricted-page and capture errors, empty-state hint, capture shortcut) in all 18 locales. Translated the theme labels that were still in English in ru, uk and tr, and the automatic theme label in pl. Removed 10 unused keys (`cmdQuickSave`, `presets`, `presetFree`, `resize`, `errorOnSaving`, `lockRatio`, `pTransform`, `pRotate`, `pHorizontal`, `pVertical`).
 - v2.3.4: 159 keys. Added Google Lens setting labels, Google Lens disabled warning, inline data URL warning, and clearer privacy/footer wording for optional external actions.
 - v2.3.4: 155 keys. Documentation updated after patch release. Locale override now also applies to background notifications, capture hints, and context menus.
 - v2.3.4-b4: 154 keys (+39 vs v2.0). Added preset labels (19), size filter labels (11), tooltip hints (2), transform tools (7). Removed 3 dead keys. All strings translated in all 18 locales. FR/DE polish: `imagesFound` rewritten. PT: Poster→Cartaz, Cinema→Cinemagraph. Toast dark-mode fix. Converter copy button removed. Resize sidebar compacted. Rotate/flip tools added.
