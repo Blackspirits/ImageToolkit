@@ -1094,5 +1094,75 @@
   "changeShortcuts": {
     "message": "Modifier les raccourcis",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "Captures récentes",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "Vos captures apparaissent ici, pour les rouvrir après avoir fermé leur onglet.",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "Effacer",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "Cliquez à nouveau pour tout supprimer",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "Supprimer de l'historique",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "Cette capture n'est plus disponible",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "Conserver les captures récentes",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "Les 30 dernières, pendant 30 jours, uniquement sur cet ordinateur. Le désactiver les supprime.",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
+  },
+  "recordTab": {
+    "message": "Enregistrer l’onglet (GIF)",
+    "description": "Button and menu item: start recording the current tab as an animated GIF"
+  },
+  "recordStop": {
+    "message": "Arrêter l’enregistrement",
+    "description": "Button and menu item: stop the recording of the tab (the GIF then opens)"
+  },
+  "recordingNow": {
+    "message": "Enregistrement",
+    "description": "Panel bar shown while the tab is being recorded (followed by the elapsed time)"
+  },
+  "recordingTitle": {
+    "message": "Enregistrement de l’onglet — ouvrez ImageToolkit pour arrêter",
+    "description": "Tooltip of the toolbar icon while the tab is being recorded"
+  },
+  "recordFailed": {
+    "message": "Impossible d’enregistrer l’onglet",
+    "description": "Error: the tab could not be recorded"
+  },
+  "viewerRecording": {
+    "message": "Enregistrement",
+    "description": "Viewer title when it shows a recording of the tab (an animated GIF)"
+  },
+  "framesCount": {
+    "message": "$COUNT$ images",
+    "description": "Viewer: how many frames the recorded GIF has",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "cmdRecordTab": {
+    "message": "Enregistrer l’onglet en GIF (démarrer/arrêter)",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
   }
 }

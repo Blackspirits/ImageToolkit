@@ -2776,7 +2776,7 @@ test('context menu: the image under the pointer is found under a transparent lay
 
 test('shortcuts: open the panel and every capture can have one; About lists those set and links to change them', async () => {
   const commands = await sw.evaluate(() => chrome.commands.getAll());
-  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel']);
+  assert.deepEqual(commands.map((c) => c.name).filter((n) => !n.startsWith('_')).sort(), ['capture-area', 'capture-element', 'capture-full-page', 'capture-visible', 'open-panel', 'record-tab']);
   await freshPanel();
   await ui.click('#tab-btn-settings');
   const listed = await ui.evaluate(() => [...document.querySelectorAll('#shortcut-list [data-command]')].map((p) => `${p.dataset.command}=${p.querySelector('kbd').textContent}`));
@@ -2787,6 +2787,208 @@ test('shortcuts: open the panel and every capture can have one; About lists thos
   // The panel's own button picks an element too.
   assert.equal(await ui.getAttribute('#btn-capture-element', 'title'), await ui.evaluate(() => t('captureElement')));
   await ui.click('#tab-btn-images');
+});
+
+test('capture history: each capture is kept with a preview, opens again after its tab closed, and can be deleted', async () => {
+  await sw.evaluate(async () => { await ITK.history.clear(); const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, keepHistory: true } }); });
+  const page = await screenPage('elements.html');
+  await page.bringToFront();
+  const tabId = await tabIdOf(base + 'elements.html');
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  let known = new Set(ctx.pages());
+  await send({ action: 'captureVisible', tabId });
+  let viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  const shown = await viewer.textContent('#info-text');
+  const entry = await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l[0] && { site: l[0].site, title: l[0].title, w: l[0].width, h: l[0].height, parts: l[0].parts.length, thumb: l[0].thumb?.type })));
+  assert.deepEqual(entry, { site: new URL(base).hostname, title: 'elements', w: 800 * dpr, h: 600 * dpr, parts: 1, thumb: 'image/jpeg' });
+  assert.equal(shown, `${entry.w} × ${entry.h} px`);
+  await viewer.close();
+  await page.close();
+
+  // The panel lists it; a click opens it again in a viewer tab, the same size.
+  await freshPanel();
+  await ui.click('#tab-btn-tools');
+  await ui.waitForSelector('#history-list .hist');
+  assert.equal(await ui.isVisible('#history-empty'), false);
+  assert.match(await ui.textContent('#history-list .hist-site'), /127\.0\.0\.1|localhost/);
+  known = new Set(ctx.pages());
+  await ui.evaluate(() => { window.close = () => { window.__closed = true; }; }); // the popup closes itself; the test needs it
+  await ui.click('#history-list .hist-open');
+  viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  assert.equal(await viewer.textContent('#info-text'), shown);
+  await viewer.close();
+  assert.equal(await ui.evaluate(() => window.__closed), true);
+  // Opening it again did not add a copy.
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 1);
+
+  // Deleting one; Clear asks for a second click; turning the setting off deletes everything.
+  await sw.evaluate(async () => { const [e] = await ITK.history.list(); await ITK.history.add({ ...e }); await ITK.history.add({ ...e }); });
+  await ui.evaluate(() => renderHistory());
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 3));
+  await ui.locator('#history-list .hist').first().hover();
+  await ui.click('#history-list .hist-del');
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 2));
+  await ui.click('#btn-history-clear');
+  assert.equal(await ui.textContent('#btn-history-clear'), await ui.evaluate(() => t('historyClearConfirm')));
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 2);
+  await ui.click('#btn-history-clear');
+  await waitFor(() => ui.evaluate(() => document.querySelectorAll('#history-list .hist').length === 0));
+  assert.equal(await ui.isVisible('#history-empty'), true);
+  await sw.evaluate(() => ITK.history.add({ site: 'x', title: 'x', width: 1, height: 1, size: 1, parts: [new Blob(['x'])], thumb: null, meta: null }));
+  await ui.click('#tab-btn-settings');
+  await ui.uncheck('#setting-keep-history');
+  await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l.length === 0)));
+  // Off: new captures are not kept.
+  const off = await screenPage('elements.html');
+  known = new Set(ctx.pages());
+  await send({ action: 'captureVisible', tabId: await tabIdOf(base + 'elements.html') });
+  viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(await sw.evaluate(() => ITK.history.list().then((l) => l.length)), 0);
+  await viewer.close();
+  await off.close();
+  await ui.check('#setting-keep-history');
+  await ui.click('#tab-btn-images');
+});
+
+test('GIF encoder: interface colours come back exact, unchanged frames are dropped and timing is kept', async () => {
+  await freshPanel();
+  await ui.addScriptTag({ url: `chrome-extension://${id}/lib/gif.js` });
+  const r = await ui.evaluate(async () => {
+    const W = 64, H = 48;
+    const flat = (rgb) => { const f = new Uint8ClampedArray(W * H * 4); for (let i = 0; i < f.length; i += 4) f.set([...rgb, 255], i); return f; };
+    const box = (base, x0, rgb) => { const f = new Uint8ClampedArray(base); for (let y = 8; y < 24; y++) for (let x = x0; x < x0 + 16; x++) f.set([...rgb, 255], (y * W + x) * 4); return f; };
+    const bg = flat([30, 30, 46]);
+    const seq = [bg, box(bg, 4, [243, 139, 168]), box(bg, 4, [243, 139, 168]), box(bg, 30, [166, 227, 161]), box(box(bg, 30, [166, 227, 161]), 40, [137, 180, 250])];
+    const enc = new ITK.gif.GifEncoder(W, H);
+    const kept = seq.map((f, i) => enc.addFrame(f, 1000 + i * 150));
+    const { bytes, frames, duration } = enc.finish(1000 + 5 * 150);
+    const dec = new ImageDecoder({ data: bytes, type: 'image/gif' });
+    await dec.tracks.ready;
+    await dec.completed;
+    const count = dec.tracks.selectedTrack.frameCount;
+    const ctx = new OffscreenCanvas(W, H).getContext('2d');
+    const want = seq.filter((_, i) => kept[i]);
+    const diffs = [], delays = [];
+    for (let i = 0; i < count; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      delays.push(Math.round(image.duration / 1000));
+      ctx.drawImage(image, 0, 0);
+      image.close();
+      const got = ctx.getImageData(0, 0, W, H).data;
+      let worst = 0;
+      for (let k = 0; k < got.length; k++) worst = Math.max(worst, Math.abs(got[k] - want[i][k]));
+      diffs.push(worst);
+    }
+    return { kept, frames, duration, count, diffs, delays };
+  });
+  assert.deepEqual(r.kept, [true, true, false, true, true]);
+  assert.equal(r.frames, 4);
+  assert.equal(r.count, 4);
+  assert.deepEqual(r.diffs, [0, 0, 0, 0], 'flat colours exact');
+  assert.deepEqual(r.delays, [150, 300, 150, 150], 'the repeated frame lengthens the one before');
+  assert.equal(r.duration, 750);
+});
+
+// A page that changes all the time: a box moves and changes colour every 120 ms.
+FIXTURES['anim.html'] = Buffer.from('<!doctype html><title>anim</title><body style="margin:0;background:#eff1f5">'
+  + '<div id="b" style="position:absolute;top:40px;width:80px;height:80px"></div><script>let n=0;const b=document.getElementById("b");'
+  + 'setInterval(()=>{n++;b.style.left=(n*17%600)+"px";b.style.background=`hsl(${n*47%360} 70% 50%)`;},120);</script></body>');
+
+test('recording the tab: a GIF that plays in the viewer, saved as it is and kept in the history', async () => {
+  await sw.evaluate(async () => { await ITK.history.clear(); const { settings } = await chrome.storage.sync.get('settings'); await chrome.storage.sync.set({ settings: { ...settings, keepHistory: true, saveAs: false } }); });
+  const page = await screenPage('anim.html');
+  await page.bringToFront();
+  const tabId = await tabIdOf(base + 'anim.html');
+  const started = await send({ action: 'startRecording', tabId });
+  assert.equal(started.success, true, JSON.stringify(started));
+  // No click on the toolbar icon here: no tab capture, screenshots instead.
+  assert.equal(started.mode, 'shots');
+  assert.equal((await send({ action: 'startRecording', tabId })).error, 'busy');
+  const state = await send({ action: 'getRecording' });
+  assert.equal(state.recording.tabId, tabId);
+  assert.equal(state.maxMs, 60000);
+  await new Promise((r) => setTimeout(r, 2200));
+  assert.match(await sw.evaluate(() => chrome.action.getBadgeText({})), /^0:0[1-3]$/);
+
+  // The panel shows it and stops it.
+  await freshPanel();
+  await ui.waitForSelector('#record-bar:not([hidden])');
+  assert.match(await ui.textContent('#record-time'), /^0:0\d \/ 1:00$/);
+  assert.equal(await ui.getAttribute('#btn-record', 'aria-pressed'), 'true');
+  await page.bringToFront();
+  await new Promise((r) => setTimeout(r, 1200));
+  const known = new Set(ctx.pages());
+  await ui.evaluate(() => { window.close = () => { window.__closed = true; }; });
+  await ui.click('#btn-record-stop');
+  const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 30000);
+  await viewer.waitForSelector('#app[data-ready="true"]');
+  assert.equal(await ui.isVisible('#record-bar'), false);
+  assert.equal(await sw.evaluate(() => chrome.action.getBadgeText({})), '');
+  assert.equal((await send({ action: 'getRecording' })).recording, null);
+
+  // An animation, at the page's size (screenshots are in device pixels, scaled to 960 at most).
+  assert.equal(await viewer.getAttribute('#app', 'data-animated'), 'true');
+  for (const sel of ['#btn-crop', '#btn-annotate', '#view-format', '#btn-copy', '#btn-pdf', '#btn-print']) assert.equal(await viewer.isVisible(sel), false, sel);
+  const gif = await viewer.evaluate(async () => {
+    const blob = await (await fetch(document.getElementById('shot').src)).blob();
+    const dec = new ImageDecoder({ data: await blob.arrayBuffer(), type: 'image/gif' });
+    await dec.tracks.ready;
+    await dec.completed;
+    const img = document.getElementById('shot');
+    return { type: blob.type, frames: dec.tracks.selectedTrack.frameCount, w: img.naturalWidth, h: img.naturalHeight, heading: document.getElementById('viewer-heading').textContent };
+  });
+  const dpr = await page.evaluate(() => devicePixelRatio);
+  const scale = Math.min(1, 960 / (800 * dpr));
+  assert.equal(gif.type, 'image/gif');
+  assert.ok(gif.frames >= 3, `frames: ${gif.frames}`);
+  assert.equal(gif.w, Math.round(800 * dpr * scale));
+  assert.equal(gif.h, Math.round(600 * dpr * scale));
+  assert.equal(gif.heading, await viewer.evaluate(() => ITK.i18n.t('viewerRecording')));
+  assert.match(await viewer.textContent('#parts-text'), new RegExp(`^${gif.frames} \\S+ · \\d+\\.\\d s · `));
+
+  // Save keeps the GIF itself.
+  const before = await sw.evaluate(() => chrome.downloads.search({}).then((d) => d.length));
+  await viewer.click('#btn-save');
+  const item = await waitFor(() => sw.evaluate((n) => chrome.downloads.search({ orderBy: ['-startTime'] }).then((d) => (d.length > n && d[0].state === 'complete' ? d[0] : null)), before), 15000);
+  assert.equal(item.mime, 'image/gif');
+  assert.equal(item.fileSize, await viewer.evaluate(async () => (await (await fetch(document.getElementById('shot').src)).blob()).size), 'the GIF itself');
+
+  // Kept in the history, marked as a GIF; it opens again as an animation.
+  const entry = await waitFor(() => sw.evaluate(() => ITK.history.list().then((l) => l[0] && { type: l[0].parts[0].type, animation: l[0].meta?.animation })));
+  assert.equal(entry.type, 'image/gif');
+  assert.equal(entry.animation.frames, gif.frames);
+  await viewer.close();
+  await ui.click('#tab-btn-tools');
+  await ui.evaluate(() => renderHistory());
+  await ui.waitForSelector('#history-list .hist-gif');
+  await ui.click('#tab-btn-images');
+
+  // After a delay (counted down on that tab's icon), the tab's icon shows the recording's clock.
+  // Closing the recorded tab ends the recording (the GIF opens anyway).
+  assert.deepEqual(await send({ action: 'startRecording', tabId, delay: 1 }), { success: true, delay: 1 });
+  await waitFor(() => send({ action: 'getRecording' }).then((r) => r.recording), 8000);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.match(await sw.evaluate((t) => chrome.action.getBadgeText({ tabId: t }), tabId), /^0:0\d$/);
+  const known2 = new Set(ctx.pages());
+  await page.close();
+  const second = await waitFor(() => ctx.pages().find((p) => !known2.has(p) && p.url().includes('view.html')), 30000);
+  await second.waitForSelector('#app[data-ready="true"]');
+  assert.equal(await second.getAttribute('#app', 'data-animated'), 'true');
+  await second.close();
+  assert.equal((await send({ action: 'getRecording' })).recording, null);
+
+  // Pages that cannot be captured are refused.
+  const restricted = await ctx.newPage();
+  await restricted.goto('chrome://version').catch(() => {});
+  await restricted.bringToFront();
+  const rid = await sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true })).at(0)?.id);
+  assert.ok(Number.isInteger(rid));
+  assert.equal((await send({ action: 'startRecording', tabId: rid })).error, 'restricted');
+  await restricted.close();
 });
 
 test('area capture: Copy puts the area on the clipboard without opening the viewer', async () => {

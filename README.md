@@ -64,6 +64,10 @@ An **area** belongs to the page: scroll while drawing (or drag against the top o
 
 The result opens in a **new tab next to the page**, whole and at the page's own width: scroll through it or fit all of it in the window (a click on the image switches), then **Save** as PNG, JPG or WebP, **Copy**, save as **PDF** (A4 or Letter pages, portrait or landscape, or the whole image on tall pages, with the page's **links still clickable**), **Print**, or go on to **Crop** or **Annotate** in the same tab and come back with **Back to screenshot**. Full-page captures are stitched locally at full resolution: fixed headers and chat buttons appear once instead of on every slice, the scrollbar is left out, a very long page is split into parts (saved together as a ZIP) instead of being scaled down, progress shows on the toolbar icon and **Esc** cancels. **Capture an element** (a post, a table, a chart) by pointing at it: the wheel or ↑/↓ picks a larger or smaller one, and one taller than the window is captured whole. Start any capture from the panel, by right-clicking the toolbar icon, or with a shortcut: `Alt+Shift+S` for an area, `Alt+Shift+I` opens the panel, and the others can be set in `chrome://extensions/shortcuts`.
 
+**Record the tab as a GIF** (up to a minute): the time shows on the toolbar icon and the panel has a **Stop** button. Started from the toolbar icon or a shortcut, the tab's own video is recorded at about 10 frames a second; otherwise it is made of screenshots, about two a second. The GIF is encoded locally as it is recorded and opens in the viewer, where it plays and is saved as it is.
+
+**Recent captures**: the last 30 captures and recordings stay on this computer for 30 days, listed with a preview in the Tools tab to open again; they can be deleted one by one or all at once, or not kept at all (Settings).
+
 ### ✂️ Editor
 The editor opens in a tab next to the page it came from. Crop, rotate and flip with presets for aspect ratios, common resolutions, social networks (Instagram, Facebook, YouTube, X, LinkedIn, Pinterest), TMDB and TheTVDB. Pick the output size and format, then **Save** (`Ctrl/⌘ + S`) or **Copy** (`Ctrl/⌘ + C`) the result.
 
@@ -132,7 +136,7 @@ ImageToolkit/
 ├── hook.js                Remembers the right-click position (for the image under the pointer)
 ├── popup.html/css/js      Panel UI: Images, Tools, Settings (popup and side panel)
 ├── resize.html/css/js     Editor tab (Cropper.js)
-├── view.html/css/js       Capture viewer tab: save, copy, crop, annotate
+├── view.html/css/js       Capture viewer tab: save, copy, crop, annotate; plays recordings
 ├── lib/
 │   ├── core.js            Pure helpers shared by every context (and unit-tested)
 │   ├── i18n.js            chrome.i18n-compatible language override
@@ -140,6 +144,8 @@ ImageToolkit/
 │   ├── handoff.js         IndexedDB handoff of images between contexts
 │   ├── annotate.js        Editor annotations: redact, pixelate, blur, shapes, pen, text, steps
 │   ├── pdf.js             Minimal PDF writer (JPEG pages) for the capture viewer
+│   ├── gif.js             Animated GIF encoder (per-frame palettes, changed areas only) for recordings
+│   ├── history.js         Recent captures, kept in IndexedDB on this computer
 │   └── jszip / cropper    Bundled third-party libraries (MIT)
 ├── _locales/              18 language packs
 ├── tests/                 Unit (node:test) and end-to-end (Playwright) tests

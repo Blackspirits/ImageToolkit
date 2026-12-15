@@ -32,6 +32,7 @@
     <symbol id="i-element" viewBox="0 0 24 24"><rect x="3" y="3" width="14" height="14" rx="2" stroke-dasharray="3 3"/><path d="M12 12l9 3.5-3.8 1.4L15.8 21z"/></symbol>
     <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/></symbol>
     <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
     <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M10 2h4"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
@@ -61,6 +62,8 @@
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15.5h6"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
     <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
     <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></symbol>
   </svg>
 
@@ -68,7 +71,7 @@
     <!-- ====== HEADER ====== -->
     <header class="header">
       <div class="brand">
-        <img src="icons/icon48.png" alt="" class="brand-logo" width="30" height="30">
+        <img src="icons/icon48.png" alt="" class="brand-logo" width="28" height="28">
         <div class="brand-text">
           <h1 class="brand-title" data-i18n="extShortName">ImageToolkit</h1>
           <p class="brand-sub" id="brand-sub" data-i18n="popupSubtitle">Convert · Download · Resize · Optimize</p>
@@ -80,6 +83,7 @@
           <button id="btn-capture-element" class="icon-btn" data-i18n-title="captureElement" title="Capture an element"><svg class="i"><use href="#i-element"/></svg></button>
           <button id="btn-capture-visible" class="icon-btn" data-i18n-title="captureVisible" title="Capture visible page"><svg class="i"><use href="#i-monitor"/></svg></button>
           <button id="btn-capture-full" class="icon-btn" data-i18n-title="captureFullPage" title="Capture full page"><svg class="i"><use href="#i-fullpage"/></svg></button>
+          <button id="btn-record" class="icon-btn" data-i18n-title="recordTab" title="Record the tab (GIF)"><svg class="i"><use href="#i-record"/></svg></button>
           <label class="delay-select" data-i18n-title="titleCaptureDelay" title="Capture delay">
             <svg class="i i-sm"><use href="#i-timer"/></svg>
             <select id="capture-delay" data-i18n-aria="titleCaptureDelay" aria-label="Capture delay">
@@ -91,6 +95,14 @@
         <button id="btn-support" class="icon-btn icon-btn-heart" data-i18n-title="supportTitle" title="Support ImageToolkit" aria-haspopup="dialog"><svg class="i"><use href="#i-heart"/></svg></button>
       </div>
     </header>
+
+    <div id="record-bar" class="record-bar" role="status" hidden>
+      <span class="rec-dot" aria-hidden="true"></span>
+      <span data-i18n="recordingNow">Recording</span>
+      <span id="record-time" class="rec-time">0:00</span>
+      <span class="spacer"></span>
+      <button id="btn-record-stop" class="btn btn-sm rec-stop"><svg class="i i-sm"><use href="#i-stop"/></svg><span data-i18n="recordStop">Stop recording</span></button>
+    </div>
 
     <nav class="tabs" role="tablist">
       <button class="tab active" role="tab" id="tab-btn-images" aria-controls="tab-images" aria-selected="true" data-tab="images"><svg class="i i-sm"><use href="#i-image"/></svg><span data-i18n="tabImages">Images</span><span class="tab-badge" id="tab-count"></span></button>
@@ -267,6 +279,12 @@
             <button id="btn-open-crop" class="btn btn-ghost"><svg class="i i-sm"><use href="#i-crop"/></svg><span data-i18n="openCropTool">Open crop tool</span></button>
           </div>
         </div>
+
+        <div class="card" id="history-card">
+          <h3 class="card-title"><span class="card-icon card-icon-cyan"><svg class="i"><use href="#i-history"/></svg></span><span id="history-title" data-i18n="historyTitle">Recent captures</span><span class="spacer"></span><button id="btn-history-clear" class="btn btn-ghost btn-sm" hidden data-i18n="historyClear">Clear</button></h3>
+          <p id="history-empty" class="muted" data-i18n="historyEmpty">Your screenshots appear here, so you can open them again after closing their tab.</p>
+          <div id="history-list" class="history-grid" role="list" aria-labelledby="history-title"></div>
+        </div>
       </section>
 
       <!-- ====== SETTINGS ====== -->
@@ -328,6 +346,10 @@
           <div class="row">
             <label for="setting-show-notif" data-i18n="settingShowNotif">Show save notification</label>
             <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-show-notif" checked><span></span></label></div>
+          </div>
+          <div class="row">
+            <div class="row-label"><label for="setting-keep-history" data-i18n="settingKeepHistory">Keep recent captures</label><small data-i18n="settingKeepHistoryHint">The last 30, for 30 days, only on this computer. Turning it off deletes them.</small></div>
+            <div class="row-ctrl"><label class="switch"><input type="checkbox" id="setting-keep-history" checked><span></span></label></div>
           </div>
           <div class="row">
             <div class="row-label"><label for="setting-google-lens" data-i18n="settingReverseSearch">Reverse image search</label><small data-i18n="settingReverseSearchHint">Opens the image's address with the engines you choose, only when you click</small></div>
@@ -513,6 +535,7 @@
   <script src="lib/i18n.js"></script>
   <script src="lib/ui.js"></script>
   <script src="lib/handoff.js"></script>
+  <script src="lib/history.js"></script>
   <script src="lib/jszip.min.js"></script>
   <script src="popup.js"></script>
 </body>

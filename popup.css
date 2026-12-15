@@ -10,13 +10,13 @@ body.sidepanel{min-width:320px;overflow:hidden}
 body.sidepanel .app{height:100vh}
 
 /* ---------- Header ---------- */
-.header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 10px}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand-logo{width:30px;height:30px;filter:drop-shadow(0 3px 6px rgba(136,57,239,.4))}
+.header{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 14px 10px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-logo{width:28px;height:28px;filter:drop-shadow(0 3px 6px rgba(136,57,239,.4))}
 .brand-text{min-width:0}
-.brand-title{font-size:15px;font-weight:750;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-title{font-size:15px;font-weight:750;letter-spacing:-.02em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand-sub{font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:479px){.brand-sub{display:none}.brand-title{font-size:16px}}
+@media (max-width:479px){.brand-sub{display:none}.brand-title{font-size:15.5px}}
 /* Chrome's narrowest side panel (320 px): the logo alone names the app, controls get tighter */
 @media (max-width:359px){
   .brand-text{display:none}
@@ -28,9 +28,9 @@ body.sidepanel .app{height:100vh}
   .statusbar .segmented-icons .seg{min-width:26px;padding:0 5px}
 }
 .header-actions{display:flex;align-items:center;gap:2px;flex:none}
-.split{display:flex;align-items:center;gap:0;padding:2px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg-elev);box-shadow:var(--shadow-sm);margin-inline-end:4px}
-.split .icon-btn{width:30px;height:28px}
-.delay-select{position:relative;display:flex;align-items:center;gap:2px;height:28px;padding-block:0;padding-inline:6px 4px;border-inline-start:1px solid var(--line);color:var(--text-2);cursor:pointer}
+.split{display:flex;align-items:center;gap:0;padding:2px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg-elev);box-shadow:var(--shadow-sm);margin-inline-end:2px}
+.split .icon-btn{width:26px;height:28px}
+.delay-select{position:relative;display:flex;align-items:center;gap:2px;height:28px;padding-block:0;padding-inline:5px 3px;border-inline-start:1px solid var(--line);color:var(--text-2);cursor:pointer}
 .delay-select select{appearance:none;border:0;background:transparent;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums;cursor:pointer;padding:0 2px;color:var(--text-2)}
 .delay-select select:focus-visible{box-shadow:var(--ring)}
 @supports (appearance:base-select){.delay-select select{appearance:base-select;min-height:0}}
@@ -246,6 +246,20 @@ body.sidepanel .app{height:100vh}
 .row-stack{flex-direction:column;align-items:stretch;gap:8px}
 .row-stack .row-label>span{font-size:12.5px;font-weight:550}
 .chip-set{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ---------- Capture history ---------- */
+#history-card .card-title .btn{height:26px}
+.history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.hist{position:relative;min-width:0}
+.hist-open{display:flex;flex-direction:column;width:100%;padding:0;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line);background:var(--bg-sunken);text-align:start;transition:border-color .15s}
+.hist-open:hover,.hist-open:focus-visible{border-color:var(--accent-line)}
+.hist-open img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:top;background:var(--bg-sunken)}
+.hist-meta{display:flex;flex-direction:column;gap:1px;padding:6px 8px;min-width:0}
+.hist-site{font-size:12px;font-weight:650;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-when{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-del{position:absolute;top:4px;inset-inline-end:4px;width:26px;height:26px;border-radius:50%;background:var(--bg-elev);border:1px solid var(--line-strong);opacity:0;transition:opacity .15s}
+.hist:hover .hist-del,.hist-del:focus-visible{opacity:1}
+@media (hover:none){.hist-del{opacity:1}}
 .chip-set .chip{height:26px;padding:0 10px}
 .template-head{display:flex;flex-direction:column;gap:1px}
 .template-head label{font-size:12.5px;font-weight:550}
@@ -349,3 +363,15 @@ body.sidepanel .app{height:100vh}
 .gname,.modal-title,.source-name,.statusbar-host{unicode-bidi:plaintext}
 /* Digits and × have no strong direction, so numeric metadata is forced LTR */
 .gmeta>span,.modal-meta,.source-meta,.value,.tab-badge,kbd{direction:ltr;unicode-bidi:isolate}
+
+/* Recording the tab */
+.record-bar{display:flex;align-items:center;gap:8px;margin:0 14px 8px;padding:6px 6px 6px 12px;border-radius:10px;background:var(--danger-soft);color:var(--danger);font-weight:600;font-size:12.5px}
+.record-bar[hidden]{display:none}
+.rec-dot{width:9px;height:9px;border-radius:50%;background:currentColor;animation:rec-pulse 1.2s ease-in-out infinite}
+.rec-time{font-variant-numeric:tabular-nums;color:var(--text-2,inherit);font-weight:500}
+.rec-stop{background:var(--danger);color:var(--bg,#fff);border-color:transparent}
+.rec-stop:hover{filter:brightness(1.08)}
+#btn-record.recording{color:var(--danger);background:var(--danger-soft)}
+@keyframes rec-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.rec-dot{animation:none}}
+.hist-gif{position:absolute;top:6px;inset-inline-start:6px;padding:1px 5px;border-radius:5px;font-size:10px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;letter-spacing:.03em}

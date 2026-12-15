@@ -1095,5 +1095,75 @@
   "changeShortcuts": {
     "message": "Sneltoetsen wijzigen",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "Recente schermafbeeldingen",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "Je schermafbeeldingen verschijnen hier, zodat je ze na het sluiten van hun tabblad opnieuw kunt openen.",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "Wissen",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "Klik nogmaals om alles te verwijderen",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "Uit geschiedenis verwijderen",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "Deze schermafbeelding is niet meer beschikbaar",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "Recente schermafbeeldingen bewaren",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "De laatste 30, 30 dagen lang, alleen op deze computer. Uitschakelen verwijdert ze.",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
+  },
+  "recordTab": {
+    "message": "Tabblad opnemen (GIF)",
+    "description": "Button and menu item: start recording the current tab as an animated GIF"
+  },
+  "recordStop": {
+    "message": "Opname stoppen",
+    "description": "Button and menu item: stop the recording of the tab (the GIF then opens)"
+  },
+  "recordingNow": {
+    "message": "Opnemen",
+    "description": "Panel bar shown while the tab is being recorded (followed by the elapsed time)"
+  },
+  "recordingTitle": {
+    "message": "Tabblad wordt opgenomen — open ImageToolkit om te stoppen",
+    "description": "Tooltip of the toolbar icon while the tab is being recorded"
+  },
+  "recordFailed": {
+    "message": "Kan het tabblad niet opnemen",
+    "description": "Error: the tab could not be recorded"
+  },
+  "viewerRecording": {
+    "message": "Opname",
+    "description": "Viewer title when it shows a recording of the tab (an animated GIF)"
+  },
+  "framesCount": {
+    "message": "$COUNT$ frames",
+    "description": "Viewer: how many frames the recorded GIF has",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "cmdRecordTab": {
+    "message": "Tabblad opnemen als GIF (starten/stoppen)",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
   }
 }

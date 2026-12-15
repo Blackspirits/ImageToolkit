@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 
+## [2.8.0] - 2026-12-14
+
+### Added
+- **Record the tab as a GIF**: a button next to the capture buttons (also in the toolbar-icon menu and as a shortcut to set) records the tab for up to a minute, with the time on the toolbar icon and a bar with **Stop** in the panel. Started from the toolbar icon or a shortcut, the tab's own video is recorded (about 10 frames a second, and it goes on while you look at another tab); otherwise the recording is made of screenshots, about two a second, while the tab is in front. The GIF is encoded locally as it is recorded (only what changed between frames is stored, frames that repeat are merged, interface colours stay exact) and opens in the viewer, where it plays and is saved as it is. Closing the tab ends the recording.
+- **Recent captures**: the last 30 captures (and recordings), for 30 days, are kept on this computer and listed with a preview in the Tools tab; a click opens one again in the viewer, with its links for the PDF. Each can be deleted, or all at once; a setting turns it off and deletes them.
+
+### Changed
+- The panel header is a little tighter, so the name fits next to the capture buttons in the popup.
+
 ## [2.7.0] - 2026-12-14
 
 ### Added

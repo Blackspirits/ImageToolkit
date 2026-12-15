@@ -1,7 +1,7 @@
 // ============================================================
 // ImageToolkit – Offscreen Engine
 // Canvas-based conversion · Resize · Crop · Clipboard fallback
-// Requires lib/core.js and lib/handoff.js.
+// Requires lib/core.js, lib/handoff.js, lib/history.js and lib/gif.js.
 // ============================================================
 
 'use strict';
@@ -21,6 +21,10 @@ const OFFSCREEN_HANDLERS = {
   'fullpage-begin': async (message) => fullPageBegin(message),
   'fullpage-draw': (message) => fullPageDraw(message),
   'fullpage-end': (message) => fullPageEnd(message),
+  'history-save': (message) => historySave(message),
+  'record-start': (message) => recordStart(message),
+  'record-frame': (message) => recordFrame(message),
+  'record-stop': (message) => recordStop(message),
   'fullpage-cancel': async (message) => { dropFullPage(message.session); return { success: true }; },
   'offscreen-revoke': async (message) => { revokeObjectUrl(message.url); return { success: true }; },
 };
@@ -311,6 +315,47 @@ async function fullPageEnd({ session, height }) {
   return { key: await ITK.handoff.put(value, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS }), parts: entry.parts.length };
 }
 
+// ---------- Capture history ----------
+// A copy of the capture a viewer tab was opened with (its handoff entry), with a small preview
+// of its top, kept in the history store.
+const THUMB_WIDTH = 240, THUMB_MAX_HEIGHT = 180;
+async function historySave({ key, site = '', title = '' }) {
+  const value = await ITK.handoff.get(key);
+  if (!value) throw new Error('Capture not found');
+  const meta = await ITK.handoff.getMeta(key).catch(() => null);
+  const list = Array.isArray(value) ? value : [value];
+  const parts = await Promise.all(list.map(async (item) => (item instanceof Blob ? item : (await fetch(item)).blob())));
+  const first = await createImageBitmap(parts[0]);
+  const width = first.width;
+  const sizes = Array.isArray(meta?.sizes) && meta.sizes.length === parts.length ? meta.sizes : null;
+  let height = first.height;
+  if (parts.length > 1) {
+    height = 0;
+    for (let i = 0; i < parts.length; i++) {
+      if (sizes) { height += sizes[i][1]; continue; }
+      const bitmap = i ? await createImageBitmap(parts[i]) : first;
+      height += bitmap.height;
+      if (i) bitmap.close();
+    }
+  }
+  // The top of the capture, at most 4:3 tall.
+  const scale = Math.min(1, THUMB_WIDTH / first.width);
+  const w = Math.max(1, Math.round(first.width * scale));
+  const h = Math.max(1, Math.min(THUMB_MAX_HEIGHT, Math.round(first.height * scale)));
+  const canvas = new OffscreenCanvas(w, h);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(first, 0, 0, first.width, h / scale, 0, 0, w, h);
+  first.close();
+  const thumb = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
+  const id = await ITK.history.add({
+    site: String(site).slice(0, 253), title: String(title).slice(0, 200), width, height,
+    size: parts.reduce((sum, blob) => sum + blob.size, 0), parts, thumb, meta: meta || null,
+  });
+  return { id };
+}
+
 // ---------- Large downloads ----------
 // Serves a file a page parked in the handoff store as a blob: URL owned by this document, which
 // lives on after that page closes. Released when the download ends, or after 30 minutes at most.
@@ -349,4 +394,114 @@ async function handleCrop(message) {
   canvas.height = height;
   canvas.getContext('2d').drawImage(img, x, y, width, height, 0, 0, width, height);
   return canvas.toDataURL('image/png');
+}
+
+// ---------- Recording the tab (animated GIF) ----------
+// The tab's video (tab capture) is sampled a few times a second, scaled down and encoded into
+// the GIF as it comes, so only the file itself grows. Without tab capture (no permission for
+// that tab), the service worker sends screenshots instead (record-frame). Every second the
+// service worker hears how it goes (record-tick): it keeps the time limit and the toolbar badge.
+const RECORD_MAX_BYTES = 80 * 1024 * 1024;
+let recorder = null;
+
+async function recordStart({ streamId = null, maxWidth = 960, maxHeight = 960, fps = 10 }) {
+  if (recorder) recordDrop(recorder);
+  const rec = {
+    encoder: null, ctx: null, width: 0, height: 0, frames: 0, lastAt: -Infinity,
+    interval: 1000 / Math.max(1, Math.min(30, fps)), maxWidth, maxHeight,
+    stream: null, reader: null, ticker: null, ended: '', stopped: false,
+  };
+  if (streamId) {
+    rec.stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { mandatory: { chromeMediaSource: 'tab', chromeMediaSourceId: streamId, maxFrameRate: Math.ceil(fps) } },
+    });
+    const [track] = rec.stream.getVideoTracks();
+    // The tab closed, or its capture was taken over: the recording ends here.
+    track.addEventListener('ended', () => { rec.ended ||= 'ended'; recordTick(rec); });
+    rec.reader = new MediaStreamTrackProcessor({ track, maxBufferSize: 2 }).readable.getReader();
+  }
+  recorder = rec;
+  if (rec.reader) readTabFrames(rec);
+  rec.ticker = setInterval(() => recordTick(rec), 1000);
+  return { success: true };
+}
+
+async function readTabFrames(rec) {
+  while (!rec.stopped) {
+    let result;
+    try { result = await rec.reader.read(); } catch { break; }
+    if (result.done) break;
+    const frame = result.value;
+    try {
+      const at = Date.now();
+      if (!rec.stopped && at - rec.lastAt >= rec.interval * 0.9) recordDraw(rec, frame, frame.displayWidth, frame.displayHeight, at);
+    } catch (err) {
+      rec.ended ||= err.message || 'error';
+    } finally {
+      frame.close();
+    }
+  }
+}
+
+async function recordFrame({ dataUrl, at }) {
+  const rec = recorder;
+  if (!rec) return { error: 'notRecording' };
+  const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  try {
+    if (!rec.stopped) recordDraw(rec, bitmap, bitmap.width, bitmap.height, Number(at) || Date.now());
+  } finally {
+    bitmap.close();
+  }
+  return { success: true, frames: rec.frames };
+}
+
+// The first frame sets the size; a later frame of another size (the window was resized) is
+// fitted in, centred.
+function recordDraw(rec, source, sourceWidth, sourceHeight, at) {
+  if (!(sourceWidth > 0 && sourceHeight > 0) || rec.ended) return;
+  if (!rec.encoder) {
+    const scale = Math.min(1, rec.maxWidth / sourceWidth, rec.maxHeight / sourceHeight);
+    rec.width = Math.max(1, Math.round(sourceWidth * scale));
+    rec.height = Math.max(1, Math.round(sourceHeight * scale));
+    rec.ctx = new OffscreenCanvas(rec.width, rec.height).getContext('2d', { alpha: false, willReadFrequently: true });
+    rec.ctx.imageSmoothingQuality = 'high';
+    rec.encoder = new ITK.gif.GifEncoder(rec.width, rec.height);
+  }
+  const { ctx, width, height } = rec;
+  const scale = Math.min(width / sourceWidth, height / sourceHeight);
+  const w = sourceWidth * scale, h = sourceHeight * scale;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, (width - w) / 2, (height - h) / 2, w, h);
+  if (rec.encoder.addFrame(ctx.getImageData(0, 0, width, height).data, at)) rec.frames++;
+  rec.lastAt = at;
+  if (rec.encoder.out.length > RECORD_MAX_BYTES) { rec.ended = 'size'; recordTick(rec); }
+}
+
+function recordTick(rec) {
+  if (recorder !== rec) return;
+  chrome.runtime.sendMessage({ action: 'recordTick', frames: rec.frames, ended: rec.ended }).catch(() => {});
+}
+
+function recordDrop(rec) {
+  rec.stopped = true;
+  clearInterval(rec.ticker);
+  rec.reader?.cancel().catch(() => {});
+  rec.stream?.getTracks().forEach((track) => track.stop());
+  if (recorder === rec) recorder = null;
+}
+
+// The GIF goes into the handoff store, for the viewer. discard: nothing is kept.
+async function recordStop({ discard = false } = {}) {
+  const rec = recorder;
+  if (!rec) return { error: 'notRecording' };
+  recordDrop(rec);
+  if (discard || !rec.encoder?.frames) return { frames: 0 };
+  const { bytes, frames, duration } = rec.encoder.finish(Date.now());
+  rec.encoder = null;
+  const blob = new Blob([bytes], { type: 'image/gif' });
+  const key = await ITK.handoff.put(blob, { maxAge: ITK.handoff.EDITOR_MAX_AGE_MS });
+  await ITK.handoff.setMeta(key, { animation: { frames, duration } }).catch(() => {});
+  return { key, width: rec.width, height: rec.height, frames, duration, size: blob.size };
 }

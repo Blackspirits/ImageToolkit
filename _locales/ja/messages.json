@@ -1094,5 +1094,75 @@
   "changeShortcuts": {
     "message": "ショートカットを変更",
     "description": "About section: button that opens Chrome's keyboard shortcuts page for extensions"
+  },
+  "historyTitle": {
+    "message": "最近のキャプチャ",
+    "description": "Tools tab: title of the card listing the last screenshots taken"
+  },
+  "historyEmpty": {
+    "message": "スクリーンショットはここに表示され、タブを閉じた後でも再び開けます。",
+    "description": "Tools tab, recent captures card, when there is none yet"
+  },
+  "historyClear": {
+    "message": "消去",
+    "description": "Tools tab, recent captures: button to delete them all"
+  },
+  "historyClearConfirm": {
+    "message": "もう一度クリックですべて削除",
+    "description": "Tools tab, recent captures: the Clear button after one click, asking for a second click to delete all"
+  },
+  "historyDelete": {
+    "message": "履歴から削除",
+    "description": "Tools tab, recent captures: button to delete one capture"
+  },
+  "historyGone": {
+    "message": "このキャプチャはもう利用できません",
+    "description": "Error: a capture of the history could not be opened (deleted or expired)"
+  },
+  "settingKeepHistory": {
+    "message": "最近のキャプチャを保存",
+    "description": "Settings: switch to keep the last screenshots in a local history"
+  },
+  "settingKeepHistoryHint": {
+    "message": "最新の 30 件を 30 日間、このコンピューターだけに保存します。オフにすると削除されます。",
+    "description": "Settings: hint under the history switch; the number 30 appears twice (30 captures, 30 days)"
+  },
+  "recordTab": {
+    "message": "タブを録画 (GIF)",
+    "description": "Button and menu item: start recording the current tab as an animated GIF"
+  },
+  "recordStop": {
+    "message": "録画を停止",
+    "description": "Button and menu item: stop the recording of the tab (the GIF then opens)"
+  },
+  "recordingNow": {
+    "message": "録画中",
+    "description": "Panel bar shown while the tab is being recorded (followed by the elapsed time)"
+  },
+  "recordingTitle": {
+    "message": "タブを録画中 — 停止するには ImageToolkit を開きます",
+    "description": "Tooltip of the toolbar icon while the tab is being recorded"
+  },
+  "recordFailed": {
+    "message": "タブを録画できませんでした",
+    "description": "Error: the tab could not be recorded"
+  },
+  "viewerRecording": {
+    "message": "録画",
+    "description": "Viewer title when it shows a recording of the tab (an animated GIF)"
+  },
+  "framesCount": {
+    "message": "$COUNT$ フレーム",
+    "description": "Viewer: how many frames the recorded GIF has",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "cmdRecordTab": {
+    "message": "タブを GIF として録画 (開始/停止)",
+    "description": "Keyboard shortcut description (chrome://extensions/shortcuts): start or stop recording the tab"
   }
 }
