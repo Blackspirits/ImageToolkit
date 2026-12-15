@@ -2681,6 +2681,11 @@ test('element capture: the element under the pointer, a larger one with the whee
     await page.bringToFront();
   };
   const label = () => page.evaluate(() => document.querySelector('#imagetoolkit-pick-overlay > div:nth-child(2)').textContent);
+  // mouse.wheel() returns before the page has handled the event: wait for the label to follow.
+  const labelAfterWheel = async (re) => {
+    await waitFor(async () => re.test(await label()), 3000).catch(() => {});
+    return label();
+  };
   const viewerOf = async (known) => {
     const viewer = await waitFor(() => ctx.pages().find((p) => !known.has(p) && p.url().includes('view.html')), 20000);
     await viewer.waitForSelector('#app[data-ready="true"]', { timeout: 20000 });
@@ -2692,7 +2697,7 @@ test('element capture: the element under the pointer, a larger one with the whee
   await page.mouse.move(100, 100);
   assert.match(await label(), /^p {2}260 × 60$/);
   await page.mouse.wheel(0, -100);
-  assert.match(await label(), /^div\.card {2}300 × 200$/);
+  assert.match(await labelAfterWheel(/^div\.card {2}300 × 200$/), /^div\.card {2}300 × 200$/);
   await page.keyboard.press('ArrowDown');
   assert.match(await label(), /^p /);
   await page.keyboard.press('ArrowUp');
@@ -2709,7 +2714,7 @@ test('element capture: the element under the pointer, a larger one with the whee
   await pick();
   await page.mouse.move(250, 500);
   await page.mouse.wheel(0, -100);
-  assert.match(await label(), /^section#tall {2}500 × 1600$/);
+  assert.match(await labelAfterWheel(/^section#tall {2}500 × 1600$/), /^section#tall {2}500 × 1600$/);
   known = new Set(ctx.pages());
   await page.keyboard.press('Enter');
   viewer = await viewerOf(known);
