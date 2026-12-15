@@ -732,14 +732,25 @@ const tabIdOf = (url) => sw.evaluate(async (u) => (await chrome.tabs.query({ url
 async function screenPage(name, width = 800, height = 600) {
   const page = await ctx.newPage();
   await page.goto(base + name);
-  const shown = await sw.evaluate(async (u) => {
-    const tab = (await chrome.tabs.query({ url: u })).at(0);
-    const win = await chrome.windows.update(tab.windowId, { left: 0, top: 0, width: 1200, height: 1000, state: 'normal' }).catch((e) => e.message);
-    return win;
-  }, base + name);
-  if (typeof shown === 'string') throw new Error(shown);
-  await page.setViewportSize({ width, height });
-  return page;
+  // In headless Chromium the window becomes the viewport's size. It sometimes ends up smaller
+  // than asked (seen in CI: a capture 461 px tall for a 600 px viewport): it is checked, and
+  // sized again until it holds the whole viewport.
+  for (let attempt = 0; ; attempt++) {
+    const shown = await sw.evaluate(async (u) => {
+      const tab = (await chrome.tabs.query({ url: u })).at(0);
+      const win = await chrome.windows.update(tab.windowId, { left: 0, top: 0, width: 1200, height: 1000, state: 'normal' }).catch((e) => e.message);
+      return win;
+    }, base + name);
+    if (typeof shown === 'string') throw new Error(shown);
+    await page.setViewportSize({ width, height });
+    const fits = await waitFor(() => sw.evaluate(async ({ u, w, h }) => {
+      const tab = (await chrome.tabs.query({ url: u })).at(0);
+      const win = await chrome.windows.get(tab.windowId);
+      return win.width >= w && win.height >= h;
+    }, { u: base + name, w: width, h: height }), 1000).catch(() => false);
+    if (fits) return page;
+    if (attempt >= 3) throw new Error(`the window for ${name} stays smaller than ${width} × ${height}`);
+  }
 }
 
 test('scan payload is bounded: an oversized inline image is skipped and the total stays in budget', async () => {
